@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1]
+
+### Added
+
+- `ApicaBytecode::BuildError` (`0x4D`): pops `details` (nullable `string`) then `name`
+  (`string!`) and pushes a new `error!` value. Used by the compiler for
+  `error(name, details)`. Bytecode files that do not use it are unchanged.
+
 ## [0.4.0]
 
 First tracked release. Complete rewrite of the crate: the `elements` module and the
@@ -143,5 +151,6 @@ per-type value files (`int.rs`, `float.rs`, `string.rs`, …) are replaced by a 
 - `bytecodes::types` (replaced by `bytecodes::type` / `TypeBytecode`).
 - The previous `ci-cd.yml` workflow (replaced by `release.yml`).
 
-[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/LucaStarz/apica-common/releases/tag/v0.4.1
 [0.4.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.4.0

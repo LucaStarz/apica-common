@@ -87,9 +87,11 @@ pub enum ApicaBytecode {
     Throw = 0x4A,
     
     BuildDict = 0x4C,
+    /// Pops `details` (nullable `string`) then `name` (`string!`) and pushes a new `error!`.
+    BuildError = 0x4D,
 }
 
-pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::BuildDict as usize) + 1;
+pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::BuildError as usize) + 1;
 
 impl ApicaBytecode {
     #[inline(always)]

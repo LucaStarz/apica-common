@@ -19,9 +19,10 @@ mod tests {
 
     #[test]
     fn bytecode_counts_and_roundtrips() {
-        assert_eq!(APICA_BYTECODE_COUNT, 0x4D);
+        assert_eq!(APICA_BYTECODE_COUNT, 0x4E);
         assert_eq!(ApicaBytecode::from_u8(0x4C), Some(ApicaBytecode::BuildDict));
-        assert_eq!(ApicaBytecode::from_u8(0x4D), None);
+        assert_eq!(ApicaBytecode::from_u8(0x4D), Some(ApicaBytecode::BuildError));
+        assert_eq!(ApicaBytecode::from_u8(0x4E), None);
 
         assert_eq!(BUILTIN_FUNCTION_BYTECODE_COUNT, 0x24);
         assert_eq!(
