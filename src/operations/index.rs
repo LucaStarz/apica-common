@@ -1,0 +1,194 @@
+use crate::operations::{assign, convert, repr};
+use crate::results::{Element, ElementModifier, Signal};
+use crate::values::Value;
+use crate::values::dict_value::DictKey;
+
+fn resolve_raw_index(index: &Element, op_name: &'static str) -> Result<i128, Signal> {
+    match index.value {
+        Value::Integer(Some(i)) => Ok(i128::from(i)),
+        Value::UnsignedInteger(Some(u)) => Ok(i128::from(u)),
+        Value::Integer(None) | Value::UnsignedInteger(None) | Value::Null => {
+            Err(Signal::null_operation_error(op_name))
+        }
+        _ => Err(Signal::error("IndexError", "Index must be an integer")),
+    }
+}
+
+const OPERATOR_ACCESS_NAME: &str = "[]";
+const OPERATOR_ASSIGN_NAME: &str = "[]=";
+
+pub fn index(target: &Element, idx: &Element) -> Result<Element, Signal> {
+    match &target.value {
+        Value::List(list_val) => {
+            let raw_idx = resolve_raw_index(idx, OPERATOR_ACCESS_NAME)?;
+            let Some(items) = &list_val.items else {
+                return Err(Signal::null_operation_error(OPERATOR_ACCESS_NAME));
+            };
+            let len = items.len() as i128;
+            let resolved = if raw_idx < 0 { len + raw_idx } else { raw_idx };
+            if resolved < 0 || resolved >= len {
+                return Err(Signal::error(
+                    "IndexOutOfBoundsError",
+                    format!("List index {raw_idx} out of bounds for length {len}"),
+                ));
+            }
+            Ok(Element::init(items[resolved as usize].clone()))
+        }
+        Value::Dict(dict_val) => {
+            let Some(entries) = &dict_val.entries else {
+                return Err(Signal::null_operation_error(OPERATOR_ACCESS_NAME));
+            };
+            let raw_key = DictKey::from_value(&idx.value)?;
+            let converted_key = convert(&Element::init(raw_key.to_value()), &dict_val.key_type, true)
+                .map_err(|_| {
+                    Signal::error(
+                        "TypeError",
+                        format!(
+                            "Invalid key type for dictionary expecting `{}`",
+                            dict_val.key_type
+                        ),
+                    )
+                })?;
+            let key = DictKey::from_value(&converted_key.value)?;
+
+            match entries.get(&key) {
+                Some(val) => Ok(Element::init(val.clone())),
+                None => Err(Signal::error(
+                    "KeyError",
+                    format!("Key `{}` not found in dictionary", repr(idx)),
+                )),
+            }
+        }
+        Value::String(Some(s)) => {
+            let raw_idx = resolve_raw_index(idx, OPERATOR_ACCESS_NAME)?;
+            let chars: Vec<char> = s.chars().collect();
+            let len = chars.len() as i128;
+            let resolved = if raw_idx < 0 { len + raw_idx } else { raw_idx };
+            if resolved < 0 || resolved >= len {
+                return Err(Signal::error(
+                    "IndexOutOfBoundsError",
+                    format!("String index {raw_idx} out of bounds for length {len}"),
+                ));
+            }
+            Ok(Element::init(Value::Character(Some(
+                chars[resolved as usize] as u32,
+            ))))
+        }
+        Value::String(None) | Value::Null => Err(Signal::null_operation_error(OPERATOR_ACCESS_NAME)),
+        _ => Err(Signal::error(
+            "IndexError",
+            "Indexing `[]` is only supported on lists, dictionaries, and strings",
+        )),
+    }
+}
+
+pub fn index_assign(target: &mut Element, idx: &Element, rhs: &Element) -> Result<(), Signal> {
+    if target.modifier.constant {
+        return Err(Signal::error(
+            "ConstantAssignError",
+            "Cannot assign to an index of a constant collection",
+        ));
+    }
+
+    match &mut target.value {
+        Value::List(list_val) => {
+            let raw_idx = resolve_raw_index(idx, OPERATOR_ASSIGN_NAME)?;
+            let Some(items) = &mut list_val.items else {
+                return Err(Signal::null_operation_error(OPERATOR_ASSIGN_NAME));
+            };
+            let len = items.len() as i128;
+            let resolved = if raw_idx < 0 { len + raw_idx } else { raw_idx };
+            if resolved < 0 || resolved >= len {
+                return Err(Signal::error(
+                    "IndexOutOfBoundsError",
+                    format!("List index {raw_idx} out of bounds for length {len}"),
+                ));
+            }
+
+            let target_idx = resolved as usize;
+            let mut slot_elem = Element {
+                value: items[target_idx].clone(),
+                modifier: ElementModifier {
+                    not_nullable: !list_val.r#type.is_nullable,
+                    constant: false,
+                },
+            };
+
+            if !list_val.r#type.is_nullable && rhs.value.is_null() {
+                return Err(Signal::null_operation_error(OPERATOR_ASSIGN_NAME));
+            }
+
+            if matches!(slot_elem.value, Value::Null) {
+                slot_elem.value = rhs.value.clone();
+            } else {
+                assign(&mut slot_elem, rhs)?;
+            }
+
+            items[target_idx] = slot_elem.value;
+            Ok(())
+        }
+        Value::Dict(dict_val) => {
+            let Some(entries) = &mut dict_val.entries else {
+                return Err(Signal::null_operation_error(OPERATOR_ASSIGN_NAME));
+            };
+
+            if !dict_val.value_type.is_nullable && rhs.value.is_null() {
+                return Err(Signal::null_operation_error(OPERATOR_ASSIGN_NAME));
+            }
+
+            let raw_key = DictKey::from_value(&idx.value)?;
+            let converted_key = convert(&Element::init(raw_key.to_value()), &dict_val.key_type, true)
+                .map_err(|_| {
+                    Signal::error(
+                        "TypeError",
+                        format!(
+                            "Invalid key type for dictionary expecting `{}`",
+                            dict_val.key_type
+                        ),
+                    )
+                })?;
+            let key = DictKey::from_value(&converted_key.value)?;
+
+            if let Some(existing) = entries.get(&key) {
+                let mut slot_elem = Element {
+                    value: existing.clone(),
+                    modifier: ElementModifier {
+                        not_nullable: !dict_val.value_type.is_nullable,
+                        constant: false,
+                    },
+                };
+
+                if matches!(slot_elem.value, Value::Null) {
+                    let converted_val = convert(rhs, &dict_val.value_type, true)?;
+                    slot_elem.value = converted_val.value;
+                } else {
+                    assign(&mut slot_elem, rhs)?;
+                }
+
+                entries.insert(key, slot_elem.value);
+            } else {
+                let converted_val = convert(rhs, &dict_val.value_type, true).map_err(|_| {
+                    Signal::error(
+                        "TypeError",
+                        format!(
+                            "Incompatible value type in dictionary assignment expecting `{}`",
+                            dict_val.value_type
+                        ),
+                    )
+                })?;
+                entries.insert(key, converted_val.value);
+            }
+
+            Ok(())
+        }
+        Value::String(_) => Err(Signal::error(
+            "TypeError",
+            "Strings are immutable and do not support index assignment",
+        )),
+        Value::Null => Err(Signal::null_operation_error(OPERATOR_ASSIGN_NAME)),
+        _ => Err(Signal::error(
+            "IndexError",
+            "Index assignment `[]=` is only supported on lists and dictionaries",
+        )),
+    }
+}

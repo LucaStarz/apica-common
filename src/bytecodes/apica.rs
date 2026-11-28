@@ -1,191 +1,103 @@
-﻿use num_enum::{IntoPrimitive, TryFromPrimitive};
-
-/// Opcodes representing low-level instructions for the Apica system.
-///
-/// Covers execution flow control, declarations, arithmetic, logical operations, ...
-#[repr(u32)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, IntoPrimitive, TryFromPrimitive)]
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ApicaBytecode {
-    /// End of bytecode file
-    EndOfFile =       0x00000000,
+    Halt = 0x00,
+    NoOperation = 0x01,
+    Specification = 0x02,
+    Entrypoint = 0x03,
 
-    /// End-of-block (compound, list, ...).
-    EndOfBlock =        0x00000001,
+    LoadConst = 0x04,
+    LoadNull = 0x05,
+    LoadTrue = 0x06,
+    LoadFalse = 0x07,
+    BuildList = 0x08,
+    BuildType = 0x09,
+    Pop = 0x0A,
+    Dup = 0x0B,
 
-    /// Entrypoint definition.
-    Entrypoint =        0x00000002,
+    EnterScope = 0x0C,
+    ExitScope = 0x0D,
+    DeclareVar = 0x0E,
+    DeclareConst = 0x0F,
+    LoadVar = 0x10,
+    StoreVar = 0x11,
+    LoadGlobal = 0x12,
+    StoreGlobal = 0x13,
 
-    /// Built-in Apica function call.
-    BuiltinFuncCall =   0x00000003,
+    Call = 0x14,
+    BuiltinFunctionCall = 0x15,
+    BuiltinMethodCall = 0x16,
 
-    /// Raw literal value.
-    Literal =           0x00000004,
+    Assign = 0x17,
+    Negate = 0x18,
+    Add = 0x19,
+    AddAssignment = 0x1A,
+    LeftIncrement = 0x1B,
+    RightIncrement = 0x1C,
+    Subtract = 0x1D,
+    SubtractAssignment = 0x1E,
+    LeftDecrement = 0x1F,
+    RightDecrement = 0x20,
+    Multiply = 0x21,
+    MultiplyAssignment = 0x22,
+    Divide = 0x23,
+    DivideAssignment = 0x24,
+    Modulo = 0x25,
+    ModuloAssignment = 0x26,
+    LeftShift = 0x27,
+    LeftShiftAssignment = 0x28,
+    RightShift = 0x29,
+    RightShiftAssignment = 0x2A,
+    BitwiseAnd = 0x2B,
+    BitwiseAndAssignment = 0x2C,
+    BitwiseOr = 0x2D,
+    BitwiseOrAssignment = 0x2E,
+    BitwiseXor = 0x2F,
+    BitwiseXorAssignment = 0x30,
+    BitwiseNot = 0x31,
 
-    /// Compound structure ({ ... }).
-    Compound =          0x00000005,
+    Equals = 0x32,
+    NotEquals = 0x33,
+    LessThan = 0x34,
+    LessOrEquals = 0x35,
+    GreaterThan = 0x36,
+    GreaterOrEquals = 0x37,
+    LogicalNot = 0x38,
+    LogicalAnd = 0x39,
+    LogicalOr = 0x3A,
 
-    /// Variable or constant call.
-    VarConstCall =      0x00000006,
+    MemberAccess = 0x3B,
+    ConditionalMemberAccess = 0x3C,
+    IndexAccess = 0x3D,
+    IndexAssign = 0x4B,
+    ReferenceOf = 0x3E,
+    Dereference = 0x3F,
+    Cast = 0x40,
+    Typeof = 0x41,
 
-    /// Variable definition (var).
-    VarDecl =           0x00000007,
+    Jump = 0x42,
+    JumpIfFalse = 0x43,
+    JumpIfTrue = 0x44,
+    LoopBack = 0x45,
+    BlankReturn = 0x46,
+    FilledReturn = 0x47,
 
-    /// Constant definition (const).
-    ConstDecl =         0x00000008,
-
-    /// Addition (elt + elt).
-    Add =               0x00000009,
-
-    /// Subtraction (elt - elt).
-    Subtract =          0x0000000A,
-
-    /// Assignment (elt = elt).
-    Assign =            0x0000000B,
-
-    /// Postfix increment (elt++).
-    Increment =         0x0000000C,
-
-    /// Postfix decrement (elt--).
-    Decrement =         0x0000000D,
-
-    /// Less-than operation (elt < elt).
-    LessThan =          0x0000000E,
-
-    /// Equality (elt == elt).
-    Equals =            0x0000000F,
-
-    /// Logical NOT (!elt).
-    Not =               0x00000010,
-
-    /// Type casting (elt as type).
-    As =                0x00000011,
-
-    /// Prefix increment (++elt).
-    LeftIncrement =     0x00000012,
-
-    /// Prefix decrement (--elt).
-    LeftDecrement =     0x00000013,
-
-    /// Addition assignment (elt += elt).
-    AddAssign =         0x00000014,
-
-    /// Subtraction assignment (elt -= elt).
-    SubtractAssign =    0x00000015,
-
-    /// Multiplication (elt * elt).
-    Multiply =          0x00000016,
-
-    /// Multiplication assignment (elt *= elt).
-    MultiplyAssign =    0x00000017,
-
-    /// Division (elt / elt).
-    Divide =            0x00000018,
-
-    /// Division assignment (elt /= elt).
-    DivideAssign =      0x00000019,
-
-    /// Inequality (elt != elt).
-    NotEquals =         0x0000001A,
-
-    /// Custom operation (elt @ elt).
-    SpecialOp =         0x0000001B,
-
-    /// Custom operation assignment (elt @= elt).
-    SpecialOpAssign =   0x0000001C,
-
-    /// Bitwise AND (elt & elt).
-    BitwiseAnd =        0x0000001D,
-
-    /// Logical AND (elt && elt).
-    LogicalAnd =        0x0000001E,
-
-    /// Bitwise AND assignment (elt &= elt).
-    BitwiseAndAssign =  0x0000001F,
-
-    /// Bitwise OR (elt | elt).
-    BitwiseOr =         0x00000020,
-
-    /// Logical OR (elt || elt).
-    LogicalOr =         0x00000021,
-
-    /// Bitwise OR assignment (elt |= elt).
-    BitwiseOrAssign =   0x00000022,
-
-    /// Bitwise NOT (~elt).
-    BitwiseNot =        0x00000023,
-
-    /// Bitwise XOR (elt ^ elt).
-    BitwiseXor =        0x00000024,
-
-    /// Bitwise XOR assignment (elt ^= elt).
-    BitwiseXorAssign =  0x00000025,
-
-    /// Less-than or equal operation (elt <= elt).
-    LessOrEquals =      0x00000026,
-
-    /// Greater-than operation (elt > elt).
-    GreaterThan =       0x00000027,
-
-    /// Greater-than or equal operation (elt >= elt).
-    GreaterOrEquals =   0x00000028,
-
-    /// Modulo (elt % elt).
-    Modulo =            0x00000029,
-
-    /// Modulo assignment (elt %= elt).
-    ModuloAssign =      0x0000002A,
-
-    /// Member access (elt.member).
-    Access =            0x0000002B,
-
-    /// Conditional member access (elt?.member).
-    ConditionalAccess = 0x0000002C,
-
-    /// Break loop statement.
-    Break =             0x0000002D,
-
-    /// Continue loop iteration statement.
-    Continue =          0x0000002E,
-
-    /// Return statement without payload (return).
-    BlankReturn =       0x0000002F,
-
-    /// Return statement with payload (return expr).
-    FilledReturn =      0x00000030,
-
-    /// Ternary operation (?elt : valid : invalid).
-    QuestionOperation = 0x00000031,
-
-    /// IF statement.
-    If =                0x00000032,
-
-    /// IF-ELSE statement.
-    IfElse =            0x00000033,
-
-    /// WHILE statement.
-    While =             0x00000034,
-
-    /// FOR statement.
-    For =               0x00000035,
-
-    /// No-operation (empty compound, ...)
-    NoOperation =       0x00000036,
-
-    /// Left shift (elt << elt)
-    LeftShift =         0x00000037,
-
-    /// Left shift assignment (elt <<= elt)
-    LeftShiftAssign =   0x00000038,
-
-    /// Right shift (elt >> elt)
-    RightShift =        0x00000039,
+    TryBegin = 0x48,
+    TryEnd = 0x49,
+    Throw = 0x4A,
     
-    /// Right shift assignment (elt >>= elt)
-    RightShiftAssign =  0x0000003A,
-    
-    /// Reference of operation (&elt)
-    ReferenceOf =       0x0000003B,
-    
-    /// Index of operation (elt\[other])
-    IndexOf =           0x0000003C,
+    BuildDict = 0x4C,
+}
+
+pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::BuildDict as usize) + 1;
+
+impl ApicaBytecode {
+    #[inline(always)]
+    pub const fn from_u8(raw: u8) -> Option<Self> {
+        if (raw as usize) < APICA_BYTECODE_COUNT {
+            Some(unsafe { core::mem::transmute::<u8, Self>(raw) })
+        } else {
+            None
+        }
+    }
 }

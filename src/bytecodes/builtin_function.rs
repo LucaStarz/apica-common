@@ -1,117 +1,62 @@
-﻿use num_enum::{IntoPrimitive, TryFromPrimitive};
-
-/// Opcodes for native functions provided out-of-the-box by the Apica system.
-///
-/// Includes core utilities for application management, console logging,
-/// user input polling, 2D sprite rendering and more.
 #[repr(u32)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, IntoPrimitive, TryFromPrimitive)]
-pub enum ApicaBuiltinFunctionBytecode {
-    /// Terminate application execution immediately.
-    QuitApp =                   0x00000000,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BuiltinFunctionBytecode {
+    QuitApplication = 0x00,
+    LoadApplication = 0x01,
 
-    /// Log an informational message to the `logs` folder.
-    LogInfo =                   0x00000001,
+    LogInfo = 0x02,
+    LogInfoNewLine = 0x03,
+    LogSuccess = 0x04,
+    LogSuccessNewLine = 0x05,
+    LogWarning = 0x06,
+    LogWarningNewLine = 0x07,
+    LogError = 0x08,
+    LogErrorNewLine = 0x09,
 
-    /// Log an informational message to the `logs` folder with a trailing newline.
-    LognInfo =                  0x00000002,
+    SetWindowTitle = 0x0A,
+    SetWindowResizable = 0x0B,
+    SetWindowClearColor = 0x0C,
+    SetWindowSize = 0x0D,
 
-    /// Log a success message to the `logs` folder.
-    LogSuccess =                0x00000003,
+    IsKeyJustReleased = 0x0E,
+    IsKeyReleased = 0x0F,
+    IsKeyJustPressed = 0x10,
+    IsKeyPressed = 0x11,
 
-    /// Log a success message to the `logs` folder with a trailing newline.
-    LognSuccess =               0x00000004,
+    LoadSpritesheet2D = 0x12,
+    UnloadSpritesheet2D = 0x13,
+    DrawSprite2DAt = 0x14,
+    GetSpritesheet2DColumns = 0x15,
+    GetSpritesheet2DRows = 0x16,
+    GetSpritesheet2DFrames = 0x17,
 
-    /// Log a warning message to the `logs` folder.
-    LogWarning =                0x00000005,
+    SetSystemLanguage = 0x18,
+    GetSystemLanguage = 0x19,
 
-    /// Log a warning message to the `logs` folder with a trailing newline.
-    LognWarning =               0x00000006,
+    GetDeltaTime = 0x1A,
+    GetFormattedDateTime = 0x1B,
+    GetActualFormattedDateTime = 0x1C,
+    GetActualMilliTimestamp = 0x1D,
 
-    /// Log an error message to the `logs` folder.
-    LogError =                  0x00000007,
+    LoadFont = 0x1E,
+    UnloadFont = 0x1F,
+    DisplayTextAt = 0x20,
 
-    /// Log an error message to the `logs` folder with a trailing newline.
-    LognError =                 0x00000008,
+    LoadShader = 0x21,
+    UnloadShader = 0x22,
+    UseShader = 0x23,
+}
 
-    /// Load and switch to a new application.
-    LoadApp =                   0x00000009,
+pub const BUILTIN_FUNCTION_BYTECODE_COUNT: usize =
+    (BuiltinFunctionBytecode::UseShader as usize) + 1;
 
-    /// Set window title bar text.
-    SetTitle =                  0x0000000A,
-
-    /// Enable or disable window resizability.
-    SetResizable =              0x0000000B,
-
-    /// Check if a key is currently in a released state.
-    IsKeyReleased =             0x0000000C,
-
-    /// Check if a key was pressed down in the current frame.
-    IsKeyJustPressed =          0x0000000D,
-
-    /// Check if a key is currently in a pressed state.
-    IsKeyPressed =              0x0000000E,
-
-    /// Check if a key was released in the current frame.
-    IsKeyJustReleased =         0x0000000F,
-
-    /// Load a 2D spritesheet into GPU memory.
-    LoadSpritesheet2D =         0x00000010,
-
-    /// Unload a 2D spritesheet from GPU memory.
-    UnloadSpritesheet2D =       0x00000011,
-
-    /// Render a specific sprite at a given 2D coordinates.
-    DrawSprite2DAt =            0x00000012,
-
-    /// Get the delta-time of the VM.
-    GetDeltaTime =              0x00000013,
-
-    /// Get the number of columns of a 2D spritesheet.
-    GetSpritesheet2DColumns =   0x00000014,
-
-    /// Get the number of rows of a 2D spritesheet.
-    GetSpritesheet2DRows =      0x00000015,
-
-    /// Get the number of frames of a 2D spritesheet.
-    GetSpritesheet2DFrames =    0x00000016,
-
-    /// Set the Clear Color of the renderer.
-    SetClearColor =             0x00000017,
-
-    /// Set the window size.
-    SetWindowSize =             0x00000018,
-
-    /// Set the language of the system.
-    SetSystemLanguage =         0x00000019,
-
-    /// Get the language of the system.
-    GetSystemLanguage =         0x0000001A,
-
-    /// Get a formatted representation of a specific datetime.
-    GetFormattedDateTime =          0x0000001B,
-
-    /// Get a formatted representation of the actual datetime.
-    GetActualFormattedDateTime =    0x0000001C,
-
-    /// Load a font file.
-    LoadFont =                      0x0000001D,
-
-    /// Unload a font file.
-    UnloadFont =                    0x0000001E,
-
-    /// Display a text at a given position.
-    DisplayTextAt =                 0x0000001F,
-
-    /// Get the actual timestamp, in milliseconds.
-    GetActualMilliTimestamp =       0x00000020,
-
-    /// Load a shader into GPU memory.
-    LoadShader =                    0x00000021,
-
-    /// Unload a shader from GPU memory.
-    UnloadShader =                  0x00000022,
-
-    /// Use a specific shader for following draw-calls.
-    UseShader =                     0x00000023,
+impl BuiltinFunctionBytecode {
+    #[inline(always)]
+    pub const fn from_u32(raw: u32) -> Option<Self> {
+        if (raw as usize) < BUILTIN_FUNCTION_BYTECODE_COUNT {
+            Some(unsafe { core::mem::transmute::<u32, Self>(raw) })
+        } else {
+            None
+        }
+    }
 }

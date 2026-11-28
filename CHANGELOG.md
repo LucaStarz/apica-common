@@ -1,0 +1,147 @@
+# Changelog
+
+All notable changes to `apica-common` are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.4.0]
+
+First tracked release. Complete rewrite of the crate: the `elements` module and the
+per-type value files (`int.rs`, `float.rs`, `string.rs`, …) are replaced by a single
+`Value` enum, standalone operation functions and shared constants.
+
+### Added
+
+#### Bytecodes (`bytecodes`)
+
+- `ApicaBytecode` (`u8`, 77 opcodes, `0x00`–`0x4C`):
+  - Control: `Halt`, `NoOperation`, `Specification`, `Entrypoint`.
+  - Stack: `LoadConst`, `LoadNull`, `LoadTrue`, `LoadFalse`, `BuildList`, `BuildDict`,
+    `BuildType`, `Pop`, `Dup`.
+  - Scopes & variables: `EnterScope`, `ExitScope`, `DeclareVar`, `DeclareConst`,
+    `LoadVar`, `StoreVar`, `LoadGlobal`, `StoreGlobal`.
+  - Calls: `Call`, `BuiltinFunctionCall`, `BuiltinMethodCall`.
+  - Arithmetic & bitwise operators, each with its compound assignment variant
+    (`Add`/`AddAssignment`, `Subtract`, `Multiply`, `Divide`, `Modulo`, `LeftShift`,
+    `RightShift`, `BitwiseAnd`, `BitwiseOr`, `BitwiseXor`), plus `Assign`, `Negate`,
+    `BitwiseNot` and prefix/postfix increments and decrements.
+  - Comparison & logic: `Equals`, `NotEquals`, `LessThan`, `LessOrEquals`,
+    `GreaterThan`, `GreaterOrEquals`, `LogicalNot`, `LogicalAnd`, `LogicalOr`.
+  - Access: `MemberAccess`, `ConditionalMemberAccess`, `IndexAccess`, `IndexAssign`,
+    `ReferenceOf`, `Dereference`, `Cast`, `Typeof`.
+  - Flow: `Jump`, `JumpIfFalse`, `JumpIfTrue`, `LoopBack`, `BlankReturn`, `FilledReturn`.
+  - Exceptions: `TryBegin`, `TryEnd`, `Throw`.
+- `BuiltinFunctionBytecode` (`u32`, 36 functions): application lifecycle, logging
+  (info / success / warning / error, with and without newline), window settings,
+  keyboard state, 2D spritesheets, system language, time and date, fonts and text,
+  shaders.
+- `BuiltinMethodBytecode` (`u32`): `Length`, `IsEmpty`, `BinaryRepresentation`,
+  `OctalRepresentation`, `HexadecimalRepresentation`, `Name`, `Details`, `StackTrace`.
+- `EntrypointBytecode` (`u8`): `Init`, `Update`, `Quit`, with `name()` / `from_name()`.
+- `SpecificationBytecode` (`u16`): `Title`, `Id`, `Version`, `WindowWidth`,
+  `WindowHeight`, `RendererWidth`, `RendererHeight`, `LoggerActivation`, `IdCount`,
+  `EndOfSpecification`, with `source_name()` / `from_source_name()` mapping to
+  source-level keys (`title`, `width`, `renderer_width`, `logger`, …).
+- `TypeBytecode` (`u8`, 13 types): `null`, `any`, `int`, `uint`, `float`, `bool`,
+  `char`, `string`, `error`, `type`, `reference`, `list`, `dict`, with `repr()` and
+  `from_name()`.
+- Every bytecode enum exposes a `*_COUNT` constant and a `const` checked decoder
+  (`from_u8` / `from_u16` / `from_u32`) that returns `None` for out-of-range values.
+- `bytecodes::format`: `BYTECODE_VERSION` (`1`), `MAX_STRING_BYTES` (16 MiB),
+  `MAX_TYPE_DEPTH` (32), `MAX_TYPE_CHILDREN` (255).
+
+#### Values (`values`)
+
+- `Value` enum with typed null support: each scalar variant wraps an `Option`, so
+  `int`, `float`, `string`, … can be null while keeping their type. Variants:
+  `Null`, `Integer`, `UnsignedInteger`, `Float`, `Boolean`, `Character` (Unicode code
+  point), `String`, `Error`, `Type`, `Reference`, `List`, `Dict`.
+- `Value::is_null()` and the `Value::string()` helper.
+- `TypeValue`: type kind, nullability and contained types (generics such as
+  `list<int>` or `dict<string, int>`).
+  - `can_collect()` checks assignability (nullability, `any`, `int ← uint`,
+    `float ← int/uint`, recursive check of contained types).
+  - `Display` renders types like `list<int!>!`, where `!` marks a non-nullable type.
+- `ErrorValue` (name, details, stack trace), `ListValue` (items + element type),
+  `ReferenceValue` (slot index + pointed type).
+- `DictValue` and `DictKey`: dictionaries keyed by scalar values (`int`, `uint`,
+  `bool`, `char`, `string`); other key types raise a `TypeError`.
+
+#### Results (`results`)
+
+- `Element` (a value plus an `ElementModifier` with `not_nullable` and `constant` flags).
+- `Signal` (a value plus a `SignalModifier` with `is_error`, `is_return`, `is_break`,
+  `is_continue` flags), with constructors for the standard runtime errors.
+- `OperationResult = Result<Element, Signal>`.
+
+#### Operations (`operations`)
+
+- Arithmetic: `add`, `subtract`, `multiply`, `divide`, `modulo`, `negate`, with
+  implicit numeric promotion between `int`, `uint`, `float`, `bool` and `char`, and
+  wrapping integer arithmetic.
+  - `add` concatenates strings with any value's representation.
+  - `multiply` repeats strings and lists.
+  - `divide` and `modulo` raise `ZeroDivisionError`.
+- Bitwise: `bitwise_and`, `bitwise_or`, `bitwise_xor`, `bitwise_not`, `left_shift`,
+  `right_shift`. Shifts reject negative amounts (`NegativeOperandError`) and yield
+  `0` when the amount reaches the type width.
+- Comparison: `equals`, `not_equals`, `less_than`, `less_or_equals`, `greater_than`,
+  `greater_or_equals`, with cross-type numeric comparison (correct when comparing
+  signed and unsigned values) and deep equality for lists and dictionaries.
+- Logic: `logical_not`, `logical_and`, `logical_or`, based on the truthiness rules of
+  `utils::boolean_state`.
+- Mutation: `assign` (with implicit conversion to the target's type),
+  `left_increment`, `right_increment`, `left_decrement`, `right_decrement`. These
+  enforce `constant` (`ConstantMutationError`) and `not_nullable` (`NullabilityError`).
+- Indexing: `index` and `index_assign` for lists, strings (by code point) and
+  dictionaries. Negative indices count from the end. Errors: `IndexOutOfBoundsError`,
+  `KeyError`, `ConstantAssignError`.
+- Conversion: `convert(element, target, auto)` converts between all types, recursively
+  for lists and dictionaries. `auto = true` restricts it to implicit conversions;
+  `auto = false` allows explicit casts.
+- Representation: `repr`, `repr_value`, `repr_type`, `repr_error`, `repr_list`,
+  `repr_dict` (dictionary entries are sorted by key, so output is deterministic).
+
+#### Constants (`constants`)
+
+- `constants::errors`: names of all runtime errors (`NullOperationError`,
+  `TypeError`, `KeyError`, `CastError`, `ArgumentError`, …).
+- `constants::files`: `apc` source and `apb` bytecode extensions, default paths
+  (`src/main.apc`, `out.apb`), builtin package name (`APICA`), `bytecode_file_name()`.
+- `constants::keys`: `ApicaKey` enum (letters, digits, arrows, modifiers, `F1`–`F12`),
+  the `ALL_KEY_CONSTANTS` table (`KEY_A`, `KEY_LSHIFT`, …) and `lookup_key_constant()`.
+
+#### Utilities (`utils`)
+
+- `boolean_state()`: truthiness of any `Value`.
+- `InternalError` enum.
+- `utils::chars`: `character_to_utf8()` (invalid code points become `U+FFFD`) and
+  `count_utf8_codepoints()`.
+
+#### Tooling
+
+- GitHub Actions workflow `release.yml`: on every push to `main`, it runs
+  `cargo test --all-targets --locked`, then creates a `vX.Y.Z` tag and a GitHub
+  release when the version in `Cargo.toml` changes.
+- Release profile: `opt-level = 3`, thin LTO, `codegen-units = 1`, `panic = "abort"`.
+- MIT license declared in `Cargo.toml`.
+
+### Changed
+
+- The crate no longer has any external dependency (`num_enum` and `bitflags` removed).
+  Bytecode decoding and modifiers are implemented by hand.
+
+### Removed
+
+- The `elements` module (`Element` and `Modifier` moved to `results`).
+- The per-type value modules (`array`, `bool`, `char`, `float`, `int`, `uint`, `list`,
+  `null`, `reference`, `string`, `error`, `value`, `value_type`, `common`), replaced by
+  the `Value` enum and the `operations` module.
+- `bytecodes::types` (replaced by `bytecodes::type` / `TypeBytecode`).
+- The previous `ci-cd.yml` workflow (replaced by `release.yml`).
+
+[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.4.0

@@ -1,36 +1,56 @@
-﻿use num_enum::{IntoPrimitive, TryFromPrimitive};
-
-/// Metadata and application specification block fields in Apica bytecodes files.
 #[repr(u16)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive)]
-pub enum ApicaSpecificationBytecode {
-    /// End marker for the specification block.
-    EndOfSpecification =    0x0000,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SpecificationBytecode {
+    EndOfSpecification = 0x0000,
+    IdCount = 0x0001,
 
-    /// Application display title.
-    Title =                 0x0001,
+    Title = 0x0002,
+    Id = 0x0003,
+    Version = 0x0004,
 
-    /// Unique identifier string for the application.
-    Id =                    0x0002,
+    WindowWidth = 0x0005,
+    WindowHeight = 0x0006,
+    RendererWidth = 0x0007,
+    RendererHeight = 0x0008,
 
-    /// Logger subsystem toggle flag.
-    LoggerActivation =      0x0003,
+    LoggerActivation = 0x0009,
+}
 
-    /// Initial window width in pixels.
-    WindowWidth =           0x0004,
+pub const SPECIFICATION_BYTECODE_COUNT: usize =
+    (SpecificationBytecode::LoggerActivation as usize) + 1;
 
-    /// Initial window height in pixels.
-    WindowHeight =          0x0005,
+impl SpecificationBytecode {
+    pub const SOURCE_FIELDS: &'static [Self] = &[
+        Self::Title, Self::Id, Self::Version, Self::LoggerActivation,
+        Self::WindowWidth, Self::WindowHeight, Self::RendererWidth, Self::RendererHeight,
+    ];
 
-    /// Application version string.
-    Version =               0x0006,
+    #[inline]
+    pub const fn source_name(self) -> Option<&'static str> {
+        match self {
+            Self::Title => Some("title"),
+            Self::Id => Some("id"),
+            Self::Version => Some("version"),
+            Self::LoggerActivation => Some("logger"),
+            Self::WindowWidth => Some("width"),
+            Self::WindowHeight => Some("height"),
+            Self::RendererWidth => Some("renderer_width"),
+            Self::RendererHeight => Some("renderer_height"),
+            Self::EndOfSpecification | Self::IdCount => None,
+        }
+    }
 
-    /// Maximum created elements (var/const/func/...) at the same time.
-    IdCount =               0x0007,
+    #[inline]
+    pub fn from_source_name(name: &str) -> Option<Self> {
+        Self::SOURCE_FIELDS.iter().copied().find(|s| s.source_name() == Some(name))
+    }
 
-    /// Renderer logical width in pixels.
-    RendererWidth =         0x0008,
-
-    /// Renderer logical height in pixels.
-    RendererHeight =        0x0009,
+    #[inline(always)]
+    pub const fn from_u16(raw: u16) -> Option<Self> {
+        if (raw as usize) < SPECIFICATION_BYTECODE_COUNT {
+            Some(unsafe { core::mem::transmute::<u16, Self>(raw) })
+        } else {
+            None
+        }
+    }
 }

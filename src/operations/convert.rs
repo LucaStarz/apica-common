@@ -1,0 +1,680 @@
+use std::collections::HashMap;
+use crate::bytecodes::TypeBytecode;
+use crate::operations::repr::{repr_dict, repr_error, repr_list, repr_type};
+use crate::results::{Element, OperationResult, Signal};
+use crate::utils::chars::character_to_utf8;
+use crate::values::{ErrorValue, ListValue, ReferenceValue, TypeValue, Value};
+use crate::values::dict_value::{DictKey, DictValue};
+
+pub fn convert(left: &Element, target: &TypeValue, auto: bool) -> OperationResult {
+    let result = match &left.value {
+        Value::Null => convert_null(target),
+        Value::Integer(value) => convert_integer(*value, target, auto),
+        Value::UnsignedInteger(value) => convert_unsigned_integer(*value, target, auto),
+        Value::Float(value) => convert_float(*value, target, auto),
+        Value::Boolean(value) => convert_boolean(*value, target, auto),
+        Value::Character(value) => convert_character(*value, target, auto),
+        Value::String(value) => convert_string(value.as_deref(), target, auto),
+        Value::Error(value) => convert_error(value, target, auto),
+        Value::Type(value) => convert_type(value, target, auto),
+        Value::Reference(value) => convert_reference(value, target, auto),
+        Value::List(value) => convert_list(value, target, auto),
+        Value::Dict(value) => convert_dict(value, target, auto),
+    };
+
+    match result {
+        Some(element) => Ok(element),
+        None => Err(Signal::conversion_operation_error(left, target)),
+    }
+}
+
+fn convert_null(target: &TypeValue) -> Option<Element> {
+    if !target.is_nullable {
+        return None;
+    }
+
+    let value = match target.kind {
+        TypeBytecode::Null | TypeBytecode::Any => Value::Null,
+        TypeBytecode::Int => Value::Integer(None),
+        TypeBytecode::UnsignedInt => Value::UnsignedInteger(None),
+        TypeBytecode::Float => Value::Float(None),
+        TypeBytecode::Bool => Value::Boolean(None),
+        TypeBytecode::Char => Value::Character(None),
+        TypeBytecode::String => Value::String(None),
+        TypeBytecode::Error => Value::Error(Box::new(ErrorValue::empty_null())),
+        TypeBytecode::Type => Value::Type(Box::new(TypeValue::new(
+            TypeBytecode::Null,
+            target.is_nullable,
+        ))),
+        TypeBytecode::Reference => {
+            let inner = target.contained.first()?.clone();
+            Value::Reference(Box::new(ReferenceValue {
+                index: None,
+                r#type: inner,
+            }))
+        }
+        TypeBytecode::List => {
+            let inner = target.contained.first()?.clone();
+            Value::List(Box::new(ListValue {
+                items: None,
+                r#type: inner,
+            }))
+        }
+        TypeBytecode::Dict => {
+            let key_type = target.contained.get(0)?.clone();
+            let value_type = target.contained.get(1)?.clone();
+            Value::Dict(Box::new(DictValue {
+                entries: None,
+                key_type,
+                value_type,
+            }))
+        }
+    };
+    Some(Element::init(value))
+}
+
+fn convert_integer(left: Option<i64>, target: &TypeValue, auto: bool) -> Option<Element> {
+    if let Some(value) = left {
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::Int => Value::Integer(Some(value)),
+            TypeBytecode::UnsignedInt => {
+                if value < 0 {
+                    return None;
+                }
+                Value::UnsignedInteger(Some(value as u64))
+            }
+            TypeBytecode::Float => Value::Float(Some(value as f64)),
+            TypeBytecode::Bool => Value::Boolean(Some(value != 0)),
+            TypeBytecode::Char => {
+                if value < 0 || value > i64::from(u32::MAX) {
+                    return None;
+                }
+                Value::Character(Some(value as u32))
+            }
+            TypeBytecode::String => {
+                if auto {
+                    return None;
+                }
+                Value::string(value.to_string())
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(
+                    TypeBytecode::Int,
+                    target.is_nullable,
+                )))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    } else {
+        if !target.is_nullable {
+            return None;
+        }
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::Int => Value::Integer(None),
+            TypeBytecode::UnsignedInt => Value::UnsignedInteger(None),
+            TypeBytecode::Float => Value::Float(None),
+            TypeBytecode::Bool => Value::Boolean(None),
+            TypeBytecode::Char => Value::Character(None),
+            TypeBytecode::String => {
+                if auto {
+                    return None;
+                }
+                Value::String(None)
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(TypeBytecode::Int, false)))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    }
+}
+
+fn convert_unsigned_integer(left: Option<u64>, target: &TypeValue, auto: bool) -> Option<Element> {
+    if let Some(value) = left {
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::UnsignedInt => Value::UnsignedInteger(Some(value)),
+            TypeBytecode::Int => {
+                if value > i64::MAX as u64 {
+                    return None;
+                }
+                Value::Integer(Some(value as i64))
+            }
+            TypeBytecode::Float => Value::Float(Some(value as f64)),
+            TypeBytecode::Bool => Value::Boolean(Some(value != 0)),
+            TypeBytecode::Char => {
+                if value > u64::from(u32::MAX) {
+                    return None;
+                }
+                Value::Character(Some(value as u32))
+            }
+            TypeBytecode::String => {
+                if auto {
+                    return None;
+                }
+                Value::string(value.to_string())
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(
+                    TypeBytecode::UnsignedInt,
+                    target.is_nullable,
+                )))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    } else {
+        if !target.is_nullable {
+            return None;
+        }
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::UnsignedInt => Value::UnsignedInteger(None),
+            TypeBytecode::Int => Value::Integer(None),
+            TypeBytecode::Float => Value::Float(None),
+            TypeBytecode::Bool => Value::Boolean(None),
+            TypeBytecode::Char => Value::Character(None),
+            TypeBytecode::String => {
+                if auto {
+                    return None;
+                }
+                Value::String(None)
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(TypeBytecode::UnsignedInt, false)))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    }
+}
+
+fn convert_float(left: Option<f64>, target: &TypeValue, auto: bool) -> Option<Element> {
+    if let Some(value) = left {
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::Float => Value::Float(Some(value)),
+            TypeBytecode::Int => Value::Integer(Some(value as i64)),
+            TypeBytecode::UnsignedInt => {
+                if value < 0.0 {
+                    return None;
+                }
+                Value::UnsignedInteger(Some(value as u64))
+            }
+            TypeBytecode::Bool => Value::Boolean(Some(value != 0.0)),
+            TypeBytecode::Char => {
+                if auto || value < 0.0 {
+                    return None;
+                }
+                Value::Character(Some(value as u32))
+            }
+            TypeBytecode::String => {
+                if auto {
+                    return None;
+                }
+                Value::string(value.to_string())
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(
+                    TypeBytecode::Float,
+                    target.is_nullable,
+                )))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    } else {
+        if !target.is_nullable {
+            return None;
+        }
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::Float => Value::Float(None),
+            TypeBytecode::Int => Value::Integer(None),
+            TypeBytecode::UnsignedInt => Value::UnsignedInteger(None),
+            TypeBytecode::Bool => Value::Boolean(None),
+            TypeBytecode::Char => {
+                if auto {
+                    return None;
+                }
+                Value::Character(None)
+            }
+            TypeBytecode::String => {
+                if auto {
+                    return None;
+                }
+                Value::String(None)
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(TypeBytecode::Float, false)))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    }
+}
+
+fn convert_boolean(left: Option<bool>, target: &TypeValue, auto: bool) -> Option<Element> {
+    if let Some(value) = left {
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::Bool => Value::Boolean(Some(value)),
+            TypeBytecode::Int => Value::Integer(Some(i64::from(value))),
+            TypeBytecode::UnsignedInt => Value::UnsignedInteger(Some(u64::from(value))),
+            TypeBytecode::Float => Value::Float(Some(f64::from(u8::from(value)))),
+            TypeBytecode::Char => {
+                if auto {
+                    return None;
+                }
+                Value::Character(Some(u32::from(value)))
+            }
+            TypeBytecode::String => {
+                if auto {
+                    return None;
+                }
+                Value::string(value.to_string())
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(
+                    TypeBytecode::Bool,
+                    target.is_nullable,
+                )))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    } else {
+        if !target.is_nullable {
+            return None;
+        }
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::Bool => Value::Boolean(None),
+            TypeBytecode::Int => Value::Integer(None),
+            TypeBytecode::UnsignedInt => Value::UnsignedInteger(None),
+            TypeBytecode::Float => Value::Float(None),
+            TypeBytecode::Char => {
+                if auto {
+                    return None;
+                }
+                Value::Character(None)
+            }
+            TypeBytecode::String => {
+                if auto {
+                    return None;
+                }
+                Value::String(None)
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(TypeBytecode::Bool, false)))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    }
+}
+
+fn convert_character(left: Option<u32>, target: &TypeValue, auto: bool) -> Option<Element> {
+    if let Some(value) = left {
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::Char => Value::Character(Some(value)),
+            TypeBytecode::Int => Value::Integer(Some(i64::from(value))),
+            TypeBytecode::UnsignedInt => Value::UnsignedInteger(Some(u64::from(value))),
+            TypeBytecode::Float => Value::Float(Some(f64::from(value))),
+            TypeBytecode::Bool => {
+                if auto {
+                    return None;
+                }
+                Value::Boolean(Some(value != 0))
+            }
+            TypeBytecode::String => {
+                if auto {
+                    return None;
+                }
+                let mut buf = [0u8; 4];
+                let s = character_to_utf8(value, &mut buf);
+                Value::string(s)
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(
+                    TypeBytecode::Char,
+                    target.is_nullable,
+                )))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    } else {
+        if !target.is_nullable {
+            return None;
+        }
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::Char => Value::Character(None),
+            TypeBytecode::Int => Value::Integer(None),
+            TypeBytecode::UnsignedInt => Value::UnsignedInteger(None),
+            TypeBytecode::Float => Value::Float(None),
+            TypeBytecode::Bool => {
+                if auto {
+                    return None;
+                }
+                Value::Boolean(None)
+            }
+            TypeBytecode::String => {
+                if auto {
+                    return None;
+                }
+                Value::String(None)
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(TypeBytecode::Char, false)))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    }
+}
+
+fn convert_string(left: Option<&str>, target: &TypeValue, auto: bool) -> Option<Element> {
+    if let Some(value) = left {
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::String => Value::string(value),
+            TypeBytecode::Bool => {
+                if auto {
+                    return None;
+                }
+                Value::Boolean(Some(!value.is_empty()))
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(TypeBytecode::String, false)))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    } else {
+        if !target.is_nullable {
+            return None;
+        }
+        let value = match target.kind {
+            TypeBytecode::Any | TypeBytecode::String => Value::String(None),
+            TypeBytecode::Bool => {
+                if auto {
+                    return None;
+                }
+                Value::Boolean(None)
+            }
+            TypeBytecode::Type => {
+                if auto {
+                    return None;
+                }
+                Value::Type(Box::new(TypeValue::new(TypeBytecode::String, false)))
+            }
+            _ => return None,
+        };
+        Some(Element::init(value))
+    }
+}
+
+fn convert_error(left: &ErrorValue, target: &TypeValue, auto: bool) -> Option<Element> {
+    if left.name.is_none()
+        && !target.is_nullable
+        && target.kind != TypeBytecode::Bool
+        && target.kind != TypeBytecode::String
+        && target.kind != TypeBytecode::Type
+    {
+        return None;
+    }
+
+    let value = match target.kind {
+        TypeBytecode::Any | TypeBytecode::Error => Value::Error(Box::new(left.clone())),
+        TypeBytecode::Bool => {
+            if auto {
+                return None;
+            }
+            Value::Boolean(Some(left.name.is_some()))
+        }
+        TypeBytecode::String => {
+            if auto {
+                return None;
+            }
+            Value::String(repr_error(left).map(Into::into))
+        }
+        TypeBytecode::Type => {
+            if auto {
+                return None;
+            }
+            Value::Type(Box::new(TypeValue::new(TypeBytecode::Error, false)))
+        }
+        _ => return None,
+    };
+    Some(Element::init(value))
+}
+
+fn convert_type(left: &TypeValue, target: &TypeValue, auto: bool) -> Option<Element> {
+    let value = match target.kind {
+        TypeBytecode::Any => Value::Type(Box::new(left.clone())),
+        TypeBytecode::Type => Value::Type(Box::new(TypeValue::new(TypeBytecode::Type, false))),
+        TypeBytecode::Bool => {
+            if auto {
+                return None;
+            }
+            Value::Boolean(Some(true))
+        }
+        TypeBytecode::String => {
+            if auto {
+                return None;
+            }
+            Value::string(repr_type(left))
+        }
+        _ => return None,
+    };
+    Some(Element::init(value))
+}
+
+fn convert_reference(left: &ReferenceValue, target: &TypeValue, auto: bool) -> Option<Element> {
+    let value = match target.kind {
+        TypeBytecode::Any => Value::Reference(Box::new(left.clone())),
+        TypeBytecode::Reference => {
+            let target_inner = target.contained.first()?;
+            if left.index.is_none() && !target.is_nullable {
+                return None;
+            }
+            if !target_inner.can_collect(&left.r#type) {
+                return None;
+            }
+            Value::Reference(Box::new(left.clone()))
+        }
+        TypeBytecode::Bool => {
+            if auto {
+                return None;
+            }
+            Value::Boolean(Some(left.index.is_some()))
+        }
+        TypeBytecode::String => {
+            if auto {
+                return None;
+            }
+            Value::String(left.index.map(|idx| format!("@{idx}").into_boxed_str()))
+        }
+        TypeBytecode::Type => {
+            if auto {
+                return None;
+            }
+            Value::Type(Box::new(TypeValue::with_contained(
+                TypeBytecode::Reference,
+                target.is_nullable,
+                vec![left.r#type.clone()],
+            )))
+        }
+        _ => return None,
+    };
+    Some(Element::init(value))
+}
+
+fn convert_list(left: &ListValue, target: &TypeValue, auto: bool) -> Option<Element> {
+    let value = match target.kind {
+        TypeBytecode::Any => Value::List(Box::new(left.clone())),
+        TypeBytecode::List => {
+            let target_inner = target.contained.first()?;
+
+            let Some(src_items) = left.items.as_ref() else {
+                if !target.is_nullable {
+                    return None;
+                }
+                return Some(Element::init(Value::List(Box::new(ListValue {
+                    items: None,
+                    r#type: target_inner.clone(),
+                }))));
+            };
+
+            if target_inner.can_collect(&left.r#type) {
+                return Some(Element::init(Value::List(Box::new(left.clone()))));
+            }
+
+            let mut new_items = Vec::with_capacity(src_items.len());
+            for item in src_items {
+                let item_elem = Element::init(item.clone());
+                match convert(&item_elem, target_inner, auto) {
+                    Ok(converted) => new_items.push(converted.value),
+                    Err(_) => return None,
+                }
+            }
+
+            Value::List(Box::new(ListValue {
+                items: Some(new_items),
+                r#type: target_inner.clone(),
+            }))
+        }
+        TypeBytecode::Bool => {
+            if auto {
+                return None;
+            }
+            Value::Boolean(Some(
+                left.items.as_ref().is_some_and(|items| !items.is_empty()),
+            ))
+        }
+        TypeBytecode::String => {
+            if auto {
+                return None;
+            }
+            Value::String(repr_list(left).map(Into::into))
+        }
+        TypeBytecode::Type => {
+            if auto {
+                return None;
+            }
+            Value::Type(Box::new(TypeValue::with_contained(
+                TypeBytecode::List,
+                target.is_nullable,
+                vec![left.r#type.clone()],
+            )))
+        }
+        _ => return None,
+    };
+    Some(Element::init(value))
+}
+
+fn convert_dict(left: &DictValue, target: &TypeValue, auto: bool) -> Option<Element> {
+    let value = match target.kind {
+        TypeBytecode::Any => Value::Dict(Box::new(left.clone())),
+        TypeBytecode::Dict => {
+            let target_key = target.contained.first()?;
+            let target_val = target.contained.get(1)?;
+
+            let Some(src_entries) = left.entries.as_ref() else {
+                if !target.is_nullable {
+                    return None;
+                }
+                return Some(Element::init(Value::Dict(Box::new(DictValue {
+                    entries: None,
+                    key_type: target_key.clone(),
+                    value_type: target_val.clone(),
+                }))));
+            };
+
+            if target_key.can_collect(&left.key_type) && target_val.can_collect(&left.value_type) {
+                return Some(Element::init(Value::Dict(Box::new(left.clone()))));
+            }
+
+            let mut new_entries = HashMap::with_capacity(src_entries.len());
+            for (k, v) in src_entries {
+                let key_elem = Element::init(k.to_value());
+                let converted_key = match convert(&key_elem, target_key, auto) {
+                    Ok(c) => DictKey::from_value(&c.value).ok()?,
+                    Err(_) => return None,
+                };
+
+                let val_elem = Element::init(v.clone());
+                let converted_val = match convert(&val_elem, target_val, auto) {
+                    Ok(c) => c.value,
+                    Err(_) => return None,
+                };
+
+                new_entries.insert(converted_key, converted_val);
+            }
+
+            Value::Dict(Box::new(DictValue {
+                entries: Some(new_entries),
+                key_type: target_key.clone(),
+                value_type: target_val.clone(),
+            }))
+        }
+        TypeBytecode::Bool => {
+            if auto {
+                return None;
+            }
+            Value::Boolean(Some(
+                left.entries
+                    .as_ref()
+                    .is_some_and(|entries| !entries.is_empty()),
+            ))
+        }
+        TypeBytecode::String => {
+            if auto {
+                return None;
+            }
+            Value::String(repr_dict(left).map(Into::into))
+        }
+        TypeBytecode::Type => {
+            if auto {
+                return None;
+            }
+            Value::Type(Box::new(TypeValue::with_contained(
+                TypeBytecode::Dict,
+                target.is_nullable,
+                vec![left.key_type.clone(), left.value_type.clone()],
+            )))
+        }
+        _ => return None,
+    };
+
+    Some(Element::init(value))
+}

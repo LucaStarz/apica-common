@@ -1,0 +1,92 @@
+use crate::results::Element;
+use crate::utils::chars::character_to_utf8;
+use crate::values::{ErrorValue, ListValue, TypeValue, Value};
+use crate::values::dict_value::DictValue;
+
+#[inline]
+pub fn repr(elem: &Element) -> String {
+    repr_value(&elem.value)
+}
+
+pub fn repr_value(value: &Value) -> String {
+    match value {
+        Value::Null => "null".to_string(),
+        Value::Integer(Some(value)) => value.to_string(),
+        Value::Integer(None) => "null".to_string(),
+        Value::UnsignedInteger(Some(value)) => value.to_string(),
+        Value::UnsignedInteger(None) => "null".to_string(),
+        Value::Float(Some(value)) => {
+            if value.fract() == 0.0 && value.is_finite() {
+                format!("{value:.1}")
+            } else {
+                value.to_string()
+            }
+        }
+        Value::Float(None) => "null".to_string(),
+        Value::Boolean(Some(value)) => value.to_string(),
+        Value::Boolean(None) => "null".to_string(),
+        Value::Character(Some(value)) => {
+            let mut buffer = [0u8; 4];
+            character_to_utf8(*value, &mut buffer).to_string()
+        }
+        Value::Character(None) => "null".to_string(),
+        Value::String(Some(value)) => value.to_string(),
+        Value::String(None) => "null".to_string(),
+        Value::Error(value) => repr_error(value).unwrap_or_else(|| "null".to_string()),
+        Value::Type(value) => repr_type(value),
+        Value::Reference(value) => match value.index {
+            Some(index) => format!("@{index}"),
+            None => "null".to_string(),
+        },
+        Value::List(value) => repr_list(value).unwrap_or_else(|| "null".to_string()),
+        Value::Dict(value) => repr_dict(value).unwrap_or_else(|| "null".to_string()),
+    }
+}
+
+#[inline]
+pub fn repr_type(value: &TypeValue) -> String {
+    value.to_string()
+}
+
+pub fn repr_error(value: &ErrorValue) -> Option<String> {
+    let name = value.name.as_deref()?;
+    match value.details.as_deref() {
+        Some(details) if !details.is_empty() => Some(format!("{name}: {details}")),
+        _ => Some(name.to_string()),
+    }
+}
+
+pub fn repr_list(value: &ListValue) -> Option<String> {
+    let items = value.items.as_ref()?;
+    let mut out = String::from("[");
+    for (i, item) in items.iter().enumerate() {
+        if i > 0 {
+            out.push_str(", ");
+        }
+        out.push_str(&repr_value(item));
+    }
+    out.push(']');
+    Some(out)
+}
+
+pub fn repr_dict(value: &DictValue) -> Option<String> {
+    let entries = value.entries.as_ref()?;
+    let mut pairs: Vec<(String, String)> = entries.iter()
+        .map(|(k, v)| (repr_value(&k.to_value()), repr_value(v)))
+        .collect();
+    pairs.sort_by(|a, b| a.0.cmp(&b.0));
+
+    let mut out = String::from("[");
+    for (i, (k, v)) in pairs.iter().enumerate() {
+        if i > 0 {
+            out.push_str(", ");
+        }
+
+        out.push_str(k);
+        out.push_str(": ");
+        out.push_str(v);
+    }
+    out.push(']');
+
+    Some(out)
+}
