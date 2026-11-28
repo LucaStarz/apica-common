@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2]
+
+### Changed
+
+- `repr_type` renders types as `<type>` (for example `<list<int!>!>`), which is also
+  how a `type` value converts to `string`. `TypeValue`'s `Display` is unchanged
+  (`list<int!>!`, the source syntax).
+- Error messages show types with `repr_type`: `Cannot convert value to target type
+  <int!>`, `Invalid key type for dictionary expecting <string!>`,
+  `Index must be an <int> or a <uint>`.
+
 ## [0.4.1]
 
 ### Added
@@ -151,6 +162,7 @@ per-type value files (`int.rs`, `float.rs`, `string.rs`, …) are replaced by a 
 - `bytecodes::types` (replaced by `bytecodes::type` / `TypeBytecode`).
 - The previous `ci-cd.yml` workflow (replaced by `release.yml`).
 
-[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/LucaStarz/apica-common/releases/tag/v0.4.2
 [0.4.1]: https://github.com/LucaStarz/apica-common/releases/tag/v0.4.1
 [0.4.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.4.0

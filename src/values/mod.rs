@@ -74,6 +74,7 @@ mod tests {
         assert!(any_type.can_collect(&null_type));
 
         assert_eq!(format!("{strict_int}"), "int!");
+        assert_eq!(crate::operations::repr_type(&strict_int), "<int!>");
         assert_eq!(format!("{nullable_int}"), "int");
     }
 

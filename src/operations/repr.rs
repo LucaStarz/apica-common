@@ -44,8 +44,9 @@ pub fn repr_value(value: &Value) -> String {
 }
 
 #[inline]
+/// Representation of a type in messages and string conversions: `<list<int!>!>`.
 pub fn repr_type(value: &TypeValue) -> String {
-    value.to_string()
+    format!("<{value}>")
 }
 
 pub fn repr_error(value: &ErrorValue) -> Option<String> {

@@ -109,7 +109,10 @@ impl Signal {
     pub fn conversion_operation_error(_left: &Element, target: &TypeValue) -> Self {
         Self::error(
             "ConversionError",
-            format!("Cannot convert value to target type `{target}`"),
+            format!(
+                "Cannot convert value to target type {}",
+                crate::operations::repr_type(target)
+            ),
         )
     }
 }

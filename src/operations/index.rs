@@ -1,4 +1,4 @@
-use crate::operations::{assign, convert, repr};
+use crate::operations::{assign, convert, repr, repr_type};
 use crate::results::{Element, ElementModifier, Signal};
 use crate::values::Value;
 use crate::values::dict_value::DictKey;
@@ -10,7 +10,7 @@ fn resolve_raw_index(index: &Element, op_name: &'static str) -> Result<i128, Sig
         Value::Integer(None) | Value::UnsignedInteger(None) | Value::Null => {
             Err(Signal::null_operation_error(op_name))
         }
-        _ => Err(Signal::error("IndexError", "Index must be an integer")),
+        _ => Err(Signal::error("IndexError", "Index must be an <int> or a <uint>")),
     }
 }
 
@@ -44,8 +44,8 @@ pub fn index(target: &Element, idx: &Element) -> Result<Element, Signal> {
                     Signal::error(
                         "TypeError",
                         format!(
-                            "Invalid key type for dictionary expecting `{}`",
-                            dict_val.key_type
+                            "Invalid key type for dictionary expecting {}",
+                            repr_type(&dict_val.key_type)
                         ),
                     )
                 })?;
@@ -142,8 +142,8 @@ pub fn index_assign(target: &mut Element, idx: &Element, rhs: &Element) -> Resul
                     Signal::error(
                         "TypeError",
                         format!(
-                            "Invalid key type for dictionary expecting `{}`",
-                            dict_val.key_type
+                            "Invalid key type for dictionary expecting {}",
+                            repr_type(&dict_val.key_type)
                         ),
                     )
                 })?;
@@ -171,8 +171,8 @@ pub fn index_assign(target: &mut Element, idx: &Element, rhs: &Element) -> Resul
                     Signal::error(
                         "TypeError",
                         format!(
-                            "Incompatible value type in dictionary assignment expecting `{}`",
-                            dict_val.value_type
+                            "Incompatible value type in dictionary assignment expecting {}",
+                            repr_type(&dict_val.value_type)
                         ),
                     )
                 })?;
