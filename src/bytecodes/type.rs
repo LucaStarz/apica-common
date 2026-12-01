@@ -14,20 +14,24 @@ pub enum TypeBytecode {
     Reference = 0x0A,
     List = 0x0B,
     Dict = 0x0C,
+    /// `function<return, param…>`: the first contained type is the return type
+    /// (`null` for a function that returns nothing), the others are the parameters.
+    Function = 0x0D,
 }
 
-pub const TYPE_BYTECODE_COUNT: usize = (TypeBytecode::Dict as usize) + 1;
+pub const TYPE_BYTECODE_COUNT: usize = (TypeBytecode::Function as usize) + 1;
 
 impl TypeBytecode {
     pub const ALL: [Self; TYPE_BYTECODE_COUNT] = [
         Self::Null, Self::Any, Self::Int, Self::UnsignedInt, Self::Float, Self::Bool,
         Self::Char, Self::String, Self::Error, Self::Type, Self::Reference, Self::List,
-        Self::Dict,
+        Self::Dict, Self::Function,
     ];
 
     pub const SOURCE_NAMEABLE: &'static [Self] = &[
         Self::Any, Self::Int, Self::UnsignedInt, Self::Float, Self::Bool, Self::Char,
         Self::String, Self::Error, Self::Type, Self::Reference, Self::List, Self::Dict,
+        Self::Function,
     ];
 
     #[inline]
@@ -60,6 +64,7 @@ impl TypeBytecode {
             Self::Reference => "reference",
             Self::List => "list",
             Self::Dict => "dict",
+            Self::Function => "function",
         }
     }
 }

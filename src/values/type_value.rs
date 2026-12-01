@@ -6,6 +6,10 @@ pub struct TypeValue {
     pub kind: TypeBytecode,
     pub is_nullable: bool,
     pub contained: Vec<TypeValue>,
+    /// Compile time only: name of the enumeration an `UnsignedInt` belongs to
+    /// (`enum<Color>`). An enumeration value is a plain `uint` at runtime, so this name
+    /// is never written to bytecode and is always `None` in the VM.
+    pub enum_name: Option<Box<str>>,
 }
 
 impl TypeValue {
@@ -15,6 +19,18 @@ impl TypeValue {
             kind,
             is_nullable,
             contained: Vec::new(),
+            enum_name: None,
+        }
+    }
+
+    /// `enum<name>`: a `uint` that only collects values of the enumeration `name`.
+    #[inline]
+    pub fn enumeration(name: impl Into<Box<str>>, is_nullable: bool) -> Self {
+        Self {
+            kind: TypeBytecode::UnsignedInt,
+            is_nullable,
+            contained: Vec::new(),
+            enum_name: Some(name.into()),
         }
     }
 
@@ -24,6 +40,7 @@ impl TypeValue {
             kind,
             is_nullable,
             contained,
+            enum_name: None,
         }
     }
 
@@ -52,6 +69,15 @@ impl TypeValue {
         if !kinds_ok || self.contained.len() != other.contained.len() {
             return false;
         }
+        // An enumeration only collects its own values; its values are plain numbers for
+        // any other numeric type.
+        if self.enum_name.is_some() && self.enum_name != other.enum_name {
+            return false;
+        }
+
+        if self.kind == TypeBytecode::Function {
+            return self.can_collect_function(other);
+        }
 
         self.contained
             .iter()
@@ -60,8 +86,34 @@ impl TypeValue {
     }
 }
 
+impl TypeValue {
+    /// `function<R, P…>` collects `function<R2, P2…>` when `R` collects `R2` and every
+    /// `P2` collects the matching `P`: a caller only passes `P` values and only expects an
+    /// `R`. A `function<null, …>` ignores what the function returns, so it collects any
+    /// return type. Both types have the same number of contained types.
+    fn can_collect_function(&self, other: &TypeValue) -> bool {
+        let (Some(expected_ret), Some(actual_ret)) = (self.contained.first(), other.contained.first())
+        else {
+            return false;
+        };
+        let return_ok = expected_ret.kind == TypeBytecode::Null || expected_ret.can_collect(actual_ret);
+        return_ok
+            && self.contained[1..]
+                .iter()
+                .zip(other.contained[1..].iter())
+                .all(|(expected, actual)| actual.can_collect(expected))
+    }
+}
+
 impl fmt::Display for TypeValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(name) = &self.enum_name {
+            write!(f, "enum<{name}>")?;
+            if !self.is_nullable {
+                write!(f, "!")?;
+            }
+            return Ok(());
+        }
         write!(f, "{}", self.kind.repr())?;
         if !self.contained.is_empty() {
             write!(f, "<")?;

@@ -89,9 +89,20 @@ pub enum ApicaBytecode {
     BuildDict = 0x4C,
     /// Pops `details` (nullable `string`) then `name` (`string!`) and pushes a new `error!`.
     BuildError = 0x4D,
+
+    /// `LoadFunction <u16 function index> <BuildType function<…>>`: pushes the function
+    /// declared at that index as a value of the given type.
+    LoadFunction = 0x4E,
+    /// `Lambda <BuildType function<…>> <u32 body length> <body>`: pushes a function value
+    /// of the given type whose code starts at the body, then jumps over the body.
+    Lambda = 0x4F,
+    /// `CallValue <u8 argument count> <bool wants value>`: calls the function value
+    /// found below the arguments. When `wants value` is true the call always leaves
+    /// one value (`null` after a blank return); otherwise it leaves none.
+    CallValue = 0x50,
 }
 
-pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::BuildError as usize) + 1;
+pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::CallValue as usize) + 1;
 
 impl ApicaBytecode {
     #[inline(always)]

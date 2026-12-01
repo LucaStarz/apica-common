@@ -40,6 +40,10 @@ pub fn repr_value(value: &Value) -> String {
         },
         Value::List(value) => repr_list(value).unwrap_or_else(|| "null".to_string()),
         Value::Dict(value) => repr_dict(value).unwrap_or_else(|| "null".to_string()),
+        Value::Function(value) => match value.address {
+            Some(address) => format!("{}@{address}", value.r#type),
+            None => "null".to_string(),
+        },
     }
 }
 

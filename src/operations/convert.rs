@@ -3,7 +3,7 @@ use crate::bytecodes::TypeBytecode;
 use crate::operations::repr::{repr_dict, repr_error, repr_list, repr_type};
 use crate::results::{Element, OperationResult, Signal};
 use crate::utils::chars::character_to_utf8;
-use crate::values::{ErrorValue, ListValue, ReferenceValue, TypeValue, Value};
+use crate::values::{ErrorValue, FunctionValue, ListValue, ReferenceValue, TypeValue, Value};
 use crate::values::dict_value::{DictKey, DictValue};
 
 pub fn convert(left: &Element, target: &TypeValue, auto: bool) -> OperationResult {
@@ -20,6 +20,7 @@ pub fn convert(left: &Element, target: &TypeValue, auto: bool) -> OperationResul
         Value::Reference(value) => convert_reference(value, target, auto),
         Value::List(value) => convert_list(value, target, auto),
         Value::Dict(value) => convert_dict(value, target, auto),
+        Value::Function(value) => convert_function(value, target, auto),
     };
 
     match result {
@@ -67,6 +68,17 @@ fn convert_null(target: &TypeValue) -> Option<Element> {
                 entries: None,
                 key_type,
                 value_type,
+            }))
+        }
+        TypeBytecode::Function => {
+            target.contained.first()?;
+            Value::Function(Box::new(FunctionValue {
+                address: None,
+                r#type: TypeValue::with_contained(
+                    TypeBytecode::Function,
+                    false,
+                    target.contained.clone(),
+                ),
             }))
         }
     };
@@ -676,5 +688,47 @@ fn convert_dict(left: &DictValue, target: &TypeValue, auto: bool) -> Option<Elem
         _ => return None,
     };
 
+    Some(Element::init(value))
+}
+
+fn convert_function(left: &FunctionValue, target: &TypeValue, auto: bool) -> Option<Element> {
+    let value = match target.kind {
+        TypeBytecode::Any => Value::Function(Box::new(left.clone())),
+        TypeBytecode::Function => {
+            if left.address.is_none() && !target.is_nullable {
+                return None;
+            }
+            let mut expected = target.clone();
+            expected.is_nullable = left.r#type.is_nullable;
+            if !expected.can_collect(&left.r#type) {
+                return None;
+            }
+            Value::Function(Box::new(left.clone()))
+        }
+        TypeBytecode::Bool => {
+            if auto {
+                return None;
+            }
+            Value::Boolean(Some(left.address.is_some()))
+        }
+        TypeBytecode::String => {
+            if auto {
+                return None;
+            }
+            Value::String(
+                left.address
+                    .map(|address| format!("{}@{address}", left.r#type).into_boxed_str()),
+            )
+        }
+        TypeBytecode::Type => {
+            if auto {
+                return None;
+            }
+            let mut signature = left.r#type.clone();
+            signature.is_nullable = target.is_nullable;
+            Value::Type(Box::new(signature))
+        }
+        _ => return None,
+    };
     Some(Element::init(value))
 }

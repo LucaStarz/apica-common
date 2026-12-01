@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0]
+
+### Added
+
+- `TypeBytecode::Function` (`function<return, param…>`): the first contained type is the
+  return type, `null` for a function that returns nothing.
+- `Value::Function(FunctionValue)`: the bytecode address of a function body and its
+  signature. Supported by `assign`, `convert`, `equals` (same address), `repr`
+  (`function<int!, int!>!@120`), `logical_not` and `boolean_state`.
+- Opcodes `LoadFunction` (0x4E), `Lambda` (0x4F) and `CallValue` (0x50).
+- `TypeValue::enum_name` and `TypeValue::enumeration(name, nullable)`: compile-time
+  `enum<Name>` types. An enumeration is a `uint` at runtime: the name is never encoded
+  in bytecode. `can_collect` only lets an enumeration collect values of the same
+  enumeration, while other numeric types collect enumeration values.
+
+### Changed
+
+- `TypeValue::can_collect` on function types: the return type is covariant (and a
+  `function<null, …>` collects any return type), the parameter types are
+  contravariant.
+
 ## [0.4.2]
 
 ### Changed

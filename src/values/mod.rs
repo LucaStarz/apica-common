@@ -3,11 +3,13 @@ pub mod list_value;
 pub mod reference_value;
 pub mod type_value;
 pub mod dict_value;
+pub mod function_value;
 
 pub use error_value::ErrorValue;
 pub use list_value::ListValue;
 pub use reference_value::ReferenceValue;
 pub use type_value::TypeValue;
+pub use function_value::FunctionValue;
 
 use crate::bytecodes::TypeBytecode;
 use crate::values::dict_value::DictValue;
@@ -26,6 +28,7 @@ pub enum Value {
     Reference(Box<ReferenceValue>),
     List(Box<ListValue>),
     Dict(Box<DictValue>),
+    Function(Box<FunctionValue>),
 }
 
 impl Value {
@@ -44,6 +47,7 @@ impl Value {
             Self::Reference(value) => value.index.is_none(),
             Self::List(value) => value.items.is_none(),
             Self::Dict(value) => value.entries.is_none(),
+            Self::Function(value) => value.address.is_none(),
         }
     }
 
@@ -79,11 +83,71 @@ mod tests {
     }
 
     #[test]
+    fn function_type_can_collect_rules() {
+        let t = |kind, nullable| TypeValue::new(kind, nullable);
+        let func = |nullable, contained| {
+            TypeValue::with_contained(TypeBytecode::Function, nullable, contained)
+        };
+        let int_to_int = func(false, vec![t(TypeBytecode::Int, false), t(TypeBytecode::Int, false)]);
+        let any_to_any = func(true, vec![t(TypeBytecode::Any, true), t(TypeBytecode::Any, true)]);
+        let void_of_int = func(true, vec![t(TypeBytecode::Null, true), t(TypeBytecode::Int, false)]);
+        let int_of_nullable_int =
+            func(false, vec![t(TypeBytecode::Int, false), t(TypeBytecode::Int, true)]);
+        let two_params = func(
+            false,
+            vec![t(TypeBytecode::Int, false), t(TypeBytecode::Int, false), t(TypeBytecode::Int, false)],
+        );
+
+        assert!(any_to_any.can_collect(&int_to_int));
+        // A `function<null, …>` ignores the returned value.
+        assert!(void_of_int.can_collect(&int_to_int));
+        // Parameters are contravariant: a `function<int!, float>` would receive floats,
+        // which a function taking `int` cannot collect.
+        let int_of_float = func(false, vec![t(TypeBytecode::Int, false), t(TypeBytecode::Float, true)]);
+        let float_to_int = func(false, vec![t(TypeBytecode::Int, false), t(TypeBytecode::Float, false)]);
+        assert!(float_to_int.can_collect(&int_of_float));
+        assert!(int_of_float.can_collect(&float_to_int));
+        assert!(!int_of_float.can_collect(&int_of_nullable_int));
+        assert!(int_to_int.can_collect(&float_to_int));
+        assert!(!int_to_int.can_collect(&two_params));
+        assert!(!int_to_int.can_collect(&TypeValue::new(TypeBytecode::Null, true)));
+        assert!(void_of_int.can_collect(&TypeValue::new(TypeBytecode::Null, true)));
+
+        assert_eq!(format!("{int_to_int}"), "function<int!, int!>!");
+        assert_eq!(format!("{void_of_int}"), "function<null, int!>");
+    }
+
+    #[test]
+    fn enumeration_types_only_collect_their_own_values() {
+        let color = TypeValue::enumeration("Color", false);
+        let other = TypeValue::enumeration("Other", false);
+        let uint = TypeValue::new(TypeBytecode::UnsignedInt, false);
+        let int = TypeValue::new(TypeBytecode::Int, false);
+
+        assert!(color.can_collect(&color));
+        assert!(!color.can_collect(&other));
+        assert!(!color.can_collect(&uint));
+        assert!(uint.can_collect(&color));
+        assert!(int.can_collect(&color));
+        assert!(TypeValue::enumeration("Color", true).can_collect(&TypeValue::new(TypeBytecode::Null, true)));
+        assert_eq!(format!("{color}"), "enum<Color>!");
+        assert_eq!(format!("{}", TypeValue::enumeration("APICA::Key", true)), "enum<APICA::Key>");
+    }
+
+    #[test]
     fn value_is_null_checks() {
         assert!(Value::Null.is_null());
         assert!(Value::Integer(None).is_null());
         assert!(!Value::Integer(Some(0)).is_null());
         assert!(Value::String(None).is_null());
         assert!(!Value::string("").is_null());
+
+        let signature = TypeValue::with_contained(
+            TypeBytecode::Function,
+            false,
+            vec![TypeValue::new(TypeBytecode::Null, true)],
+        );
+        assert!(Value::Function(Box::new(FunctionValue { address: None, r#type: signature.clone() })).is_null());
+        assert!(!Value::Function(Box::new(FunctionValue { address: Some(8), r#type: signature })).is_null());
     }
 }

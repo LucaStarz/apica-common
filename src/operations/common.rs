@@ -219,6 +219,11 @@ pub fn equals_value(left: &Value, right: &Value) -> Option<bool> {
             Value::Reference(r) => Some(l.index == r.index),
             _ => None,
         },
+        Value::Function(l) => match right {
+            Value::Null => Some(l.address.is_none()),
+            Value::Function(r) => Some(l.address == r.address),
+            _ => None,
+        },
         Value::List(l) => match right {
             Value::Null => Some(l.items.is_none()),
             Value::List(r) => {

@@ -19,19 +19,26 @@ mod tests {
 
     #[test]
     fn bytecode_counts_and_roundtrips() {
-        assert_eq!(APICA_BYTECODE_COUNT, 0x4E);
+        assert_eq!(APICA_BYTECODE_COUNT, 0x51);
         assert_eq!(ApicaBytecode::from_u8(0x4C), Some(ApicaBytecode::BuildDict));
         assert_eq!(ApicaBytecode::from_u8(0x4D), Some(ApicaBytecode::BuildError));
-        assert_eq!(ApicaBytecode::from_u8(0x4E), None);
+        assert_eq!(ApicaBytecode::from_u8(0x50), Some(ApicaBytecode::CallValue));
+        assert_eq!(ApicaBytecode::from_u8(0x51), None);
 
-        assert_eq!(BUILTIN_FUNCTION_BYTECODE_COUNT, 0x24);
+        // `from_u32` transmutes: every value below the count must be a declared builtin.
+        let count = BUILTIN_FUNCTION_BYTECODE_COUNT as u32;
+        for raw in 0..count {
+            let builtin = BuiltinFunctionBytecode::from_u32(raw);
+            assert_eq!(builtin.map(|b| b as u32), Some(raw), "builtin {raw:#x}");
+        }
+        assert_eq!(BuiltinFunctionBytecode::from_u32(count), None);
         assert_eq!(
             BuiltinFunctionBytecode::from_u32(0x23),
             Some(BuiltinFunctionBytecode::UseShader)
         );
-        assert_eq!(BuiltinFunctionBytecode::from_u32(0x24), None);
 
-        assert_eq!(TYPE_BYTECODE_COUNT, 13);
+        assert_eq!(TYPE_BYTECODE_COUNT, 14);
+        assert_eq!(TypeBytecode::from_name("function"), Some(TypeBytecode::Function));
         assert_eq!(TypeBytecode::UnsignedInt.repr(), "uint");
     }
 }

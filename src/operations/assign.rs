@@ -1,5 +1,5 @@
 use crate::results::{Element, OperationResult, Signal};
-use crate::values::{ErrorValue, ListValue, ReferenceValue, TypeValue, Value};
+use crate::values::{ErrorValue, FunctionValue, ListValue, ReferenceValue, TypeValue, Value};
 use crate::values::dict_value::DictValue;
 
 const OPERATOR_NAME: &str = "=";
@@ -28,6 +28,7 @@ pub fn assign(left: &mut Element, right: &Element) -> OperationResult {
         Value::Reference(value) => assign_reference(value, &right.value),
         Value::List(value) => assign_list(value, &right.value),
         Value::Dict(value) => assign_dict(value, &right.value),
+        Value::Function(value) => assign_function(value, &right.value),
     };
 
     match result {
@@ -170,4 +171,18 @@ fn assign_dict(left: &mut Box<DictValue>, right: &Value) -> Option<Element> {
     }
 
     Some(Element::init(Value::Dict(left.clone())))
+}
+
+fn assign_function(left: &mut Box<FunctionValue>, right: &Value) -> Option<Element> {
+    match right {
+        Value::Null => left.address = None,
+        Value::Function(value) => {
+            if !left.r#type.can_collect(&value.r#type) {
+                return None;
+            }
+            left.address = value.address;
+        }
+        _ => return None,
+    }
+    Some(Element::init(Value::Function(left.clone())))
 }
