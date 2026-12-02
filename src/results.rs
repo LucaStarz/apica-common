@@ -1,4 +1,5 @@
 use crate::values::{ErrorValue, TypeValue, Value};
+use crate::constants::errors;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ElementModifier {
@@ -55,60 +56,60 @@ impl Signal {
 
     pub fn null_operation_error(op: &str) -> Self {
         Self::error(
-            "NullOperationError",
+            errors::NULL_OPERATION_ERROR,
             format!("Cannot apply operator `{op}` on a null value"),
         )
     }
 
     pub fn null_method_error(method: &str) -> Self {
         Self::error(
-            "NullMethodError",
+            errors::NULL_METHOD_ERROR,
             format!("Cannot call method `{method}` on a null value"),
         )
     }
 
     pub fn binary_operation_error(op: &str, _left: &Element, _right: &Element) -> Self {
         Self::error(
-            "BinaryOperationError",
+            errors::BINARY_OPERATION_ERROR,
             format!("Unsupported operand types for binary operator `{op}`"),
         )
     }
 
     pub fn unary_operation_error(op: &str, _operand: &Element) -> Self {
         Self::error(
-            "UnaryOperationError",
+            errors::UNARY_OPERATION_ERROR,
             format!("Unsupported operand type for unary operator `{op}`"),
         )
     }
 
     pub fn zero_division_operation_error() -> Self {
-        Self::error("ZeroDivisionError", "Division or modulo by zero")
+        Self::error(errors::ZERO_DIVISION_ERROR, "Division or modulo by zero")
     }
 
     pub fn negative_right_operand_error() -> Self {
         Self::error(
-            "NegativeOperandError",
+            errors::NEGATIVE_OPERAND_ERROR,
             "Right operand cannot be negative for this operation",
         )
     }
 
     pub fn not_nullable_operation_error() -> Self {
         Self::error(
-            "NullabilityError",
+            errors::NULLABILITY_ERROR,
             "Cannot assign null to a non-nullable variable",
         )
     }
 
     pub fn constant_operation_error(op: &str) -> Self {
         Self::error(
-            "ConstantMutationError",
+            errors::CONSTANT_MUTATION_ERROR,
             format!("Cannot mutate a constant value with `{op}`"),
         )
     }
 
     pub fn conversion_operation_error(_left: &Element, target: &TypeValue) -> Self {
         Self::error(
-            "ConversionError",
+            errors::CONVERSION_ERROR,
             format!(
                 "Cannot convert value to target type {}",
                 crate::operations::repr_type(target)

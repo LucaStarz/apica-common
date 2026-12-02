@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0]
+
+### Added
+
+- `BuiltinFunctionBytecode::GetInstalledApps` (0x2B): names of the installed
+  applications. `GetAppVersion` (0x2C): the `version` spec of an installed application.
+- `RESERVED_APICA_BYTECODES`: opcode values below `APICA_BYTECODE_COUNT` that name no
+  opcode.
+
+### Changed
+
+- The errors raised by the operations use the constants of `constants::errors`
+  instead of repeating their names.
+- `ALL_KEY_CONSTANTS` (`(name, key)` pairs) becomes `ALL_KEYS` (the keys only).
+
+### Removed
+
+- Opcodes `LogicalAnd` (0x39) and `LogicalOr` (0x3A): `&&` and `||` compile to
+  conditional jumps. Both values are reserved and `ApicaBytecode::from_u8` rejects them.
+  The `logical_and` and `logical_or` operations remain (constant folding).
+- Specifications `EndOfSpecification` (0x0000) and `IdCount` (0x0001), never emitted:
+  both values are reserved and `SpecificationBytecode::from_u16` rejects them.
+- `lookup_key_constant` and the `KEY_…` names of the keys, replaced by `APICA::Key`.
+- `distribuable_file_name`, never used.
+
 ## [0.6.0]
 
 ### Added
@@ -199,7 +224,8 @@ per-type value files (`int.rs`, `float.rs`, `string.rs`, …) are replaced by a 
 - `bytecodes::types` (replaced by `bytecodes::type` / `TypeBytecode`).
 - The previous `ci-cd.yml` workflow (replaced by `release.yml`).
 
-[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.7.0
 [0.6.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.6.0
 [0.5.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.5.0
 [0.4.2]: https://github.com/LucaStarz/apica-common/releases/tag/v0.4.2

@@ -63,8 +63,7 @@ pub enum ApicaBytecode {
     GreaterThan = 0x36,
     GreaterOrEquals = 0x37,
     LogicalNot = 0x38,
-    LogicalAnd = 0x39,
-    LogicalOr = 0x3A,
+    // 0x39 and 0x3A are reserved: `&&` and `||` compile to conditional jumps.
 
     MemberAccess = 0x3B,
     ConditionalMemberAccess = 0x3C,
@@ -104,10 +103,15 @@ pub enum ApicaBytecode {
 
 pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::CallValue as usize) + 1;
 
+/// Values below `APICA_BYTECODE_COUNT` that name no opcode (former `LogicalAnd` and
+/// `LogicalOr`).
+pub const RESERVED_APICA_BYTECODES: &[u8] = &[0x39, 0x3A];
+
 impl ApicaBytecode {
     #[inline(always)]
     pub const fn from_u8(raw: u8) -> Option<Self> {
-        if (raw as usize) < APICA_BYTECODE_COUNT {
+        if (raw as usize) < APICA_BYTECODE_COUNT && raw != 0x39 && raw != 0x3A {
+            // SAFETY: every value below the count, except the reserved ones, is a variant.
             Some(unsafe { core::mem::transmute::<u8, Self>(raw) })
         } else {
             None

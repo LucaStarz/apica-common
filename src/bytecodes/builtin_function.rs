@@ -4,6 +4,8 @@ pub enum BuiltinFunctionBytecode {
     QuitApplication = 0x00,
     LoadApplication = 0x01,
     LoadNewApicaDistribuable = 0x2A,
+    GetInstalledApps = 0x2B,
+    GetAppVersion = 0x2C,
 
     LogInfo = 0x02,
     LogInfoNewLine = 0x03,
@@ -55,7 +57,7 @@ pub enum BuiltinFunctionBytecode {
 }
 
 pub const BUILTIN_FUNCTION_BYTECODE_COUNT: usize =
-    (BuiltinFunctionBytecode::LoadNewApicaDistribuable as usize) + 1;
+    (BuiltinFunctionBytecode::GetAppVersion as usize) + 1;
 
 impl BuiltinFunctionBytecode {
     #[inline(always)]

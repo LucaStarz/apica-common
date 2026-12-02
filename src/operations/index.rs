@@ -2,6 +2,7 @@ use crate::operations::{assign, convert, repr, repr_type};
 use crate::results::{Element, ElementModifier, Signal};
 use crate::values::Value;
 use crate::values::dict_value::DictKey;
+use crate::constants::errors;
 
 fn resolve_raw_index(index: &Element, op_name: &'static str) -> Result<i128, Signal> {
     match index.value {
@@ -10,7 +11,7 @@ fn resolve_raw_index(index: &Element, op_name: &'static str) -> Result<i128, Sig
         Value::Integer(None) | Value::UnsignedInteger(None) | Value::Null => {
             Err(Signal::null_operation_error(op_name))
         }
-        _ => Err(Signal::error("IndexError", "Index must be an <int> or a <uint>")),
+        _ => Err(Signal::error(errors::INDEX_ERROR, "Index must be an <int> or a <uint>")),
     }
 }
 
@@ -28,7 +29,7 @@ pub fn index(target: &Element, idx: &Element) -> Result<Element, Signal> {
             let resolved = if raw_idx < 0 { len + raw_idx } else { raw_idx };
             if resolved < 0 || resolved >= len {
                 return Err(Signal::error(
-                    "IndexOutOfBoundsError",
+                    errors::INDEX_OUT_OF_BOUNDS_ERROR,
                     format!("List index {raw_idx} out of bounds for length {len}"),
                 ));
             }
@@ -42,7 +43,7 @@ pub fn index(target: &Element, idx: &Element) -> Result<Element, Signal> {
             let converted_key = convert(&Element::init(raw_key.to_value()), &dict_val.key_type, true)
                 .map_err(|_| {
                     Signal::error(
-                        "TypeError",
+                        errors::TYPE_ERROR,
                         format!(
                             "Invalid key type for dictionary expecting {}",
                             repr_type(&dict_val.key_type)
@@ -54,7 +55,7 @@ pub fn index(target: &Element, idx: &Element) -> Result<Element, Signal> {
             match entries.get(&key) {
                 Some(val) => Ok(Element::init(val.clone())),
                 None => Err(Signal::error(
-                    "KeyError",
+                    errors::KEY_ERROR,
                     format!("Key `{}` not found in dictionary", repr(idx)),
                 )),
             }
@@ -66,7 +67,7 @@ pub fn index(target: &Element, idx: &Element) -> Result<Element, Signal> {
             let resolved = if raw_idx < 0 { len + raw_idx } else { raw_idx };
             if resolved < 0 || resolved >= len {
                 return Err(Signal::error(
-                    "IndexOutOfBoundsError",
+                    errors::INDEX_OUT_OF_BOUNDS_ERROR,
                     format!("String index {raw_idx} out of bounds for length {len}"),
                 ));
             }
@@ -76,7 +77,7 @@ pub fn index(target: &Element, idx: &Element) -> Result<Element, Signal> {
         }
         Value::String(None) | Value::Null => Err(Signal::null_operation_error(OPERATOR_ACCESS_NAME)),
         _ => Err(Signal::error(
-            "IndexError",
+            errors::INDEX_ERROR,
             "Indexing `[]` is only supported on lists, dictionaries, and strings",
         )),
     }
@@ -85,7 +86,7 @@ pub fn index(target: &Element, idx: &Element) -> Result<Element, Signal> {
 pub fn index_assign(target: &mut Element, idx: &Element, rhs: &Element) -> Result<(), Signal> {
     if target.modifier.constant {
         return Err(Signal::error(
-            "ConstantAssignError",
+            errors::CONSTANT_ASSIGN_ERROR,
             "Cannot assign to an index of a constant collection",
         ));
     }
@@ -100,7 +101,7 @@ pub fn index_assign(target: &mut Element, idx: &Element, rhs: &Element) -> Resul
             let resolved = if raw_idx < 0 { len + raw_idx } else { raw_idx };
             if resolved < 0 || resolved >= len {
                 return Err(Signal::error(
-                    "IndexOutOfBoundsError",
+                    errors::INDEX_OUT_OF_BOUNDS_ERROR,
                     format!("List index {raw_idx} out of bounds for length {len}"),
                 ));
             }
@@ -140,7 +141,7 @@ pub fn index_assign(target: &mut Element, idx: &Element, rhs: &Element) -> Resul
             let converted_key = convert(&Element::init(raw_key.to_value()), &dict_val.key_type, true)
                 .map_err(|_| {
                     Signal::error(
-                        "TypeError",
+                        errors::TYPE_ERROR,
                         format!(
                             "Invalid key type for dictionary expecting {}",
                             repr_type(&dict_val.key_type)
@@ -169,7 +170,7 @@ pub fn index_assign(target: &mut Element, idx: &Element, rhs: &Element) -> Resul
             } else {
                 let converted_val = convert(rhs, &dict_val.value_type, true).map_err(|_| {
                     Signal::error(
-                        "TypeError",
+                        errors::TYPE_ERROR,
                         format!(
                             "Incompatible value type in dictionary assignment expecting {}",
                             repr_type(&dict_val.value_type)
@@ -182,12 +183,12 @@ pub fn index_assign(target: &mut Element, idx: &Element, rhs: &Element) -> Resul
             Ok(())
         }
         Value::String(_) => Err(Signal::error(
-            "TypeError",
+            errors::TYPE_ERROR,
             "Strings are immutable and do not support index assignment",
         )),
         Value::Null => Err(Signal::null_operation_error(OPERATOR_ASSIGN_NAME)),
         _ => Err(Signal::error(
-            "IndexError",
+            errors::INDEX_ERROR,
             "Index assignment `[]=` is only supported on lists and dictionaries",
         )),
     }
