@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0]
+
+### Added
+
+- `BuiltinFunctionBytecode::LoadNewApicaDistribuable` (0x2A): installs an Apica
+  Distribuable picked by the user.
+- System settings: `SetSystemBirthday` (0x24) / `GetSystemBirthday` (0x25),
+  `SetSystemHourFormat` (0x26) / `GetSystemHourFormat` (0x27) and
+  `SetSystemFavoriteColor` (0x28) / `GetSystemFavoriteColor` (0x29).
+- `constants::hour_format::ApicaHourFormat` (`H12` = 12, `H24` = 24) and
+  `ALL_HOUR_FORMATS`: the members of the builtin enumeration `APICA::HourFormat`, taken
+  by `SetSystemHourFormat` and returned by `GetSystemHourFormat`.
+- `DISTRIBUABLE_EXTENSION` (`apd`) and `distribuable_file_name`: an `.apd` file is a ZIP
+  archive holding `<NAME>.apb` and the asset directories of the application.
+- Error name `DISTRIBUABLE_INSTALL_ERROR` (`DistribuableInstallError`).
+
 ## [0.5.0]
 
 ### Added
@@ -183,7 +199,9 @@ per-type value files (`int.rs`, `float.rs`, `string.rs`, …) are replaced by a 
 - `bytecodes::types` (replaced by `bytecodes::type` / `TypeBytecode`).
 - The previous `ci-cd.yml` workflow (replaced by `release.yml`).
 
-[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.6.0
+[0.5.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.5.0
 [0.4.2]: https://github.com/LucaStarz/apica-common/releases/tag/v0.4.2
 [0.4.1]: https://github.com/LucaStarz/apica-common/releases/tag/v0.4.1
 [0.4.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.4.0

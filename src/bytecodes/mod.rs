@@ -36,6 +36,10 @@ mod tests {
             BuiltinFunctionBytecode::from_u32(0x23),
             Some(BuiltinFunctionBytecode::UseShader)
         );
+        assert_eq!(
+            BuiltinFunctionBytecode::from_u32(0x2A),
+            Some(BuiltinFunctionBytecode::LoadNewApicaDistribuable)
+        );
 
         assert_eq!(TYPE_BYTECODE_COUNT, 14);
         assert_eq!(TypeBytecode::from_name("function"), Some(TypeBytecode::Function));

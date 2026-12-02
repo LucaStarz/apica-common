@@ -3,6 +3,7 @@
 pub enum BuiltinFunctionBytecode {
     QuitApplication = 0x00,
     LoadApplication = 0x01,
+    LoadNewApicaDistribuable = 0x2A,
 
     LogInfo = 0x02,
     LogInfoNewLine = 0x03,
@@ -31,7 +32,13 @@ pub enum BuiltinFunctionBytecode {
     GetSpritesheet2DFrames = 0x17,
 
     SetSystemLanguage = 0x18,
+    SetSystemBirthday = 0x24,
+    SetSystemHourFormat = 0x26,
+    SetSystemFavoriteColor = 0x28,
     GetSystemLanguage = 0x19,
+    GetSystemBirthday = 0x25,
+    GetSystemHourFormat = 0x27,
+    GetSystemFavoriteColor = 0x29,
 
     GetDeltaTime = 0x1A,
     GetFormattedDateTime = 0x1B,
@@ -48,7 +55,7 @@ pub enum BuiltinFunctionBytecode {
 }
 
 pub const BUILTIN_FUNCTION_BYTECODE_COUNT: usize =
-    (BuiltinFunctionBytecode::UseShader as usize) + 1;
+    (BuiltinFunctionBytecode::LoadNewApicaDistribuable as usize) + 1;
 
 impl BuiltinFunctionBytecode {
     #[inline(always)]
