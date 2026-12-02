@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use crate::bytecodes::TypeBytecode;
-use crate::operations::repr::{repr_dict, repr_error, repr_list, repr_type};
+use crate::operations::repr::{repr_dict, repr_error, repr_list, repr_struct, repr_type};
 use crate::results::{Element, OperationResult, Signal};
 use crate::utils::chars::character_to_utf8;
-use crate::values::{ErrorValue, FunctionValue, ListValue, ReferenceValue, TypeValue, Value};
+use crate::values::{ErrorValue, FunctionValue, ListValue, ReferenceValue, StructValue, TypeValue, Value};
 use crate::values::dict_value::{DictKey, DictValue};
 
 pub fn convert(left: &Element, target: &TypeValue, auto: bool) -> OperationResult {
@@ -21,6 +21,7 @@ pub fn convert(left: &Element, target: &TypeValue, auto: bool) -> OperationResul
         Value::List(value) => convert_list(value, target, auto),
         Value::Dict(value) => convert_dict(value, target, auto),
         Value::Function(value) => convert_function(value, target, auto),
+        Value::Struct(value) => convert_struct(value, target, auto),
     };
 
     match result {
@@ -52,6 +53,7 @@ fn convert_null(target: &TypeValue) -> Option<Element> {
             Value::Reference(Box::new(ReferenceValue {
                 index: None,
                 r#type: inner,
+                path: Vec::new(),
             }))
         }
         TypeBytecode::List => {
@@ -81,6 +83,10 @@ fn convert_null(target: &TypeValue) -> Option<Element> {
                 ),
             }))
         }
+        TypeBytecode::Struct => Value::Struct(Box::new(StructValue {
+            name: target.struct_name.clone()?,
+            fields: None,
+        })),
     };
     Some(Element::init(value))
 }
@@ -727,6 +733,29 @@ fn convert_function(left: &FunctionValue, target: &TypeValue, auto: bool) -> Opt
             let mut signature = left.r#type.clone();
             signature.is_nullable = target.is_nullable;
             Value::Type(Box::new(signature))
+        }
+        _ => return None,
+    };
+    Some(Element::init(value))
+}
+
+/// An instance only converts to its own structure (or `any`); `as string` gives its
+/// representation and `as bool` whether it is not null.
+fn convert_struct(left: &StructValue, target: &TypeValue, auto: bool) -> Option<Element> {
+    let value = match target.kind {
+        TypeBytecode::Any => Value::Struct(Box::new(left.clone())),
+        TypeBytecode::Struct => {
+            if target.struct_name.as_deref() != Some(&*left.name)
+                || (left.fields.is_none() && !target.is_nullable)
+            {
+                return None;
+            }
+            Value::Struct(Box::new(left.clone()))
+        }
+        TypeBytecode::Bool if !auto => Value::Boolean(Some(left.fields.is_some())),
+        TypeBytecode::String if !auto => Value::String(repr_struct(left).map(String::into_boxed_str)),
+        TypeBytecode::Type if !auto => {
+            Value::Type(Box::new(TypeValue::structure(left.name.clone(), target.is_nullable)))
         }
         _ => return None,
     };

@@ -10,6 +10,9 @@ pub struct TypeValue {
     /// (`enum<Color>`). An enumeration value is a plain `uint` at runtime, so this name
     /// is never written to bytecode and is always `None` in the VM.
     pub enum_name: Option<Box<str>>,
+    /// Name of the structure of a `Struct` type (`struct<Vector2>`). Unlike `enum_name`
+    /// it is written to bytecode: structures exist at runtime.
+    pub struct_name: Option<Box<str>>,
 }
 
 impl TypeValue {
@@ -20,6 +23,19 @@ impl TypeValue {
             is_nullable,
             contained: Vec::new(),
             enum_name: None,
+            struct_name: None,
+        }
+    }
+
+    /// `struct<name>`: an instance of the structure `name`.
+    #[inline]
+    pub fn structure(name: impl Into<Box<str>>, is_nullable: bool) -> Self {
+        Self {
+            kind: TypeBytecode::Struct,
+            is_nullable,
+            contained: Vec::new(),
+            enum_name: None,
+            struct_name: Some(name.into()),
         }
     }
 
@@ -31,6 +47,7 @@ impl TypeValue {
             is_nullable,
             contained: Vec::new(),
             enum_name: Some(name.into()),
+            struct_name: None,
         }
     }
 
@@ -41,6 +58,7 @@ impl TypeValue {
             is_nullable,
             contained,
             enum_name: None,
+            struct_name: None,
         }
     }
 
@@ -72,6 +90,10 @@ impl TypeValue {
         // An enumeration only collects its own values; its values are plain numbers for
         // any other numeric type.
         if self.enum_name.is_some() && self.enum_name != other.enum_name {
+            return false;
+        }
+        // A structure only collects instances of the same structure.
+        if self.kind == TypeBytecode::Struct && self.struct_name != other.struct_name {
             return false;
         }
 
@@ -115,6 +137,9 @@ impl fmt::Display for TypeValue {
             return Ok(());
         }
         write!(f, "{}", self.kind.repr())?;
+        if let Some(name) = &self.struct_name {
+            write!(f, "<{name}>")?;
+        }
         if !self.contained.is_empty() {
             write!(f, "<")?;
             for (i, sub) in self.contained.iter().enumerate() {

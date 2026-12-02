@@ -1,6 +1,6 @@
 use crate::results::Element;
 use crate::utils::chars::character_to_utf8;
-use crate::values::{ErrorValue, ListValue, TypeValue, Value};
+use crate::values::{ErrorValue, ListValue, StructValue, TypeValue, Value};
 use crate::values::dict_value::DictValue;
 
 #[inline]
@@ -35,7 +35,13 @@ pub fn repr_value(value: &Value) -> String {
         Value::Error(value) => repr_error(value).unwrap_or_else(|| "null".to_string()),
         Value::Type(value) => repr_type(value),
         Value::Reference(value) => match value.index {
-            Some(index) => format!("@{index}"),
+            Some(index) => {
+                let mut out = format!("@{index}");
+                for field in &value.path {
+                    out.push_str(&format!(".{field}"));
+                }
+                out
+            }
             None => "null".to_string(),
         },
         Value::List(value) => repr_list(value).unwrap_or_else(|| "null".to_string()),
@@ -44,7 +50,22 @@ pub fn repr_value(value: &Value) -> String {
             Some(address) => format!("{}@{address}", value.r#type),
             None => "null".to_string(),
         },
+        Value::Struct(value) => repr_struct(value).unwrap_or_else(|| "null".to_string()),
     }
+}
+
+/// `Vector2 { x: 1, y: 2 }`; `Empty {}` for a structure without field.
+pub fn repr_struct(value: &StructValue) -> Option<String> {
+    let fields = value.fields.as_ref()?;
+    let mut out = format!("{} {{", value.plain_name());
+    for (i, (name, field)) in fields.iter().enumerate() {
+        out.push_str(if i == 0 { " " } else { ", " });
+        out.push_str(name);
+        out.push_str(": ");
+        out.push_str(&repr_value(field));
+    }
+    out.push_str(if fields.is_empty() { "}" } else { " }" });
+    Some(out)
 }
 
 #[inline]

@@ -4,12 +4,14 @@ pub mod reference_value;
 pub mod type_value;
 pub mod dict_value;
 pub mod function_value;
+pub mod struct_value;
 
 pub use error_value::ErrorValue;
 pub use list_value::ListValue;
 pub use reference_value::ReferenceValue;
 pub use type_value::TypeValue;
 pub use function_value::FunctionValue;
+pub use struct_value::StructValue;
 
 use crate::bytecodes::TypeBytecode;
 use crate::values::dict_value::DictValue;
@@ -29,6 +31,7 @@ pub enum Value {
     List(Box<ListValue>),
     Dict(Box<DictValue>),
     Function(Box<FunctionValue>),
+    Struct(Box<StructValue>),
 }
 
 impl Value {
@@ -48,6 +51,7 @@ impl Value {
             Self::List(value) => value.items.is_none(),
             Self::Dict(value) => value.entries.is_none(),
             Self::Function(value) => value.address.is_none(),
+            Self::Struct(value) => value.fields.is_none(),
         }
     }
 
@@ -149,5 +153,47 @@ mod tests {
         );
         assert!(Value::Function(Box::new(FunctionValue { address: None, r#type: signature.clone() })).is_null());
         assert!(!Value::Function(Box::new(FunctionValue { address: Some(8), r#type: signature })).is_null());
+    }
+
+    #[test]
+    fn struct_types_and_values() {
+        let vector = TypeValue::structure("Vector2", false);
+        let other = TypeValue::structure("Other", false);
+        assert!(vector.can_collect(&vector));
+        assert!(!vector.can_collect(&other));
+        assert!(!vector.can_collect(&TypeValue::new(TypeBytecode::Null, true)));
+        assert!(TypeValue::structure("Vector2", true).can_collect(&TypeValue::new(TypeBytecode::Null, true)));
+        assert!(TypeValue::new(TypeBytecode::Any, true).can_collect(&vector));
+        assert_eq!(format!("{vector}"), "struct<Vector2>!");
+
+        let make = |x: u64, y: u64| {
+            crate::results::Element::init(Value::Struct(Box::new(StructValue {
+                name: "src/maths::Vector2".into(),
+                fields: Some(vec![
+                    ("x".into(), Value::UnsignedInteger(Some(x))),
+                    ("y".into(), Value::UnsignedInteger(Some(y))),
+                ]),
+            })))
+        };
+        let a = make(1, 2);
+        assert_eq!(crate::operations::repr(&a), "Vector2 { x: 1, y: 2 }");
+        let same = make(1, 2);
+        let different = make(1, 3);
+        let equal = |r| crate::operations::equals(&a, r).map(|e| e.value).ok();
+        assert_eq!(equal(&same), Some(Value::Boolean(Some(true))));
+        assert_eq!(equal(&different), Some(Value::Boolean(Some(false))));
+
+        let own_type = TypeValue::structure("src/maths::Vector2", false);
+        assert!(crate::operations::convert(&a, &own_type, false).is_ok());
+        assert!(crate::operations::convert(&a, &vector, false).is_err());
+        let null = crate::results::Element::init(Value::Null);
+        let as_null = crate::operations::convert(&null, &TypeValue::structure("Vector2", true), false);
+        assert!(as_null.is_ok_and(|e| e.value.is_null()));
+
+        let mut target = make(0, 0);
+        assert!(crate::operations::assign(&mut target, &make(5, 6)).is_ok());
+        assert_eq!(crate::operations::repr(&target), "Vector2 { x: 5, y: 6 }");
+        let empty = Value::Struct(Box::new(StructValue { name: "Empty".into(), fields: Some(Vec::new()) }));
+        assert_eq!(crate::operations::repr_value(&empty), "Empty {}");
     }
 }

@@ -18,6 +18,7 @@ pub fn logical_not(operand: &Element) -> OperationResult {
         Value::List(value) => Some(value.items.as_ref().is_none_or(|items| items.is_empty())),
         Value::Dict(value) => Some(value.entries.as_ref().is_none_or(|entries| entries.is_empty())),
         Value::Function(value) => Some(value.address.is_none()),
+        Value::Struct(value) => Some(value.fields.is_none()),
     };
 
     match result {

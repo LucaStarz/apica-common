@@ -99,9 +99,26 @@ pub enum ApicaBytecode {
     /// found below the arguments. When `wants value` is true the call always leaves
     /// one value (`null` after a blank return); otherwise it leaves none.
     CallValue = 0x50,
+
+    /// `BuildStruct <str name> <u16 field count> <str field name>…`: pops one value per
+    /// field (the first field deepest) and pushes an instance of the structure `name`.
+    BuildStruct = 0x51,
+    /// `FieldGet <u16 field>`: pops an instance, or a reference to one, and pushes the
+    /// value of its field.
+    FieldGet = 0x52,
+    /// `FieldRef <u16 field>`: pops a reference to an instance and pushes a reference to
+    /// its field.
+    FieldRef = 0x53,
+    /// `FieldSet <u16 field>`: pops a reference to an instance, then a value; stores the
+    /// value in the field and pushes it.
+    FieldSet = 0x54,
+    /// `BuiltinMethodCallOnPlace <u32 method> <u8 argument count>`: pops the arguments
+    /// (the first deepest) then a reference to the receiver, calls the method, which
+    /// modifies the receiver in place, and pushes its result (`null` when it has none).
+    BuiltinMethodCallOnPlace = 0x55,
 }
 
-pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::CallValue as usize) + 1;
+pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::BuiltinMethodCallOnPlace as usize) + 1;
 
 /// Values below `APICA_BYTECODE_COUNT` that name no opcode (former `LogicalAnd` and
 /// `LogicalOr`).

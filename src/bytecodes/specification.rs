@@ -12,15 +12,19 @@ pub enum SpecificationBytecode {
     RendererHeight = 0x0008,
 
     LoggerActivation = 0x0009,
+
+    /// Path of the application's icon image, relative to its directory.
+    Icon = 0x000A,
 }
 
 pub const SPECIFICATION_BYTECODE_COUNT: usize =
-    (SpecificationBytecode::LoggerActivation as usize) + 1;
+    (SpecificationBytecode::Icon as usize) + 1;
 
 impl SpecificationBytecode {
     pub const SOURCE_FIELDS: &'static [Self] = &[
         Self::Title, Self::Id, Self::Version, Self::LoggerActivation,
         Self::WindowWidth, Self::WindowHeight, Self::RendererWidth, Self::RendererHeight,
+        Self::Icon,
     ];
 
     #[inline]
@@ -34,6 +38,7 @@ impl SpecificationBytecode {
             Self::WindowHeight => Some("height"),
             Self::RendererWidth => Some("renderer_width"),
             Self::RendererHeight => Some("renderer_height"),
+            Self::Icon => Some("icon"),
         }
     }
 
