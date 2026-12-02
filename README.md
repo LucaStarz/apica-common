@@ -14,7 +14,7 @@ It has no external dependencies.
 | `values`     | The `Value` enum (with typed nulls) and `TypeValue`, `ListValue`, `DictValue`, `ErrorValue`, `ReferenceValue` |
 | `results`    | `Element` (value + modifiers), `Signal` (errors and control flow), `OperationResult`           |
 | `operations` | Arithmetic, bitwise, comparison, logical, assignment, indexing, conversion and `repr`         |
-| `constants`  | Error names, file extensions and default paths, keyboard key constants                        |
+| `constants`  | Error names, file extensions and default paths, keyboard key constants, hour formats          |
 | `utils`      | Truthiness (`boolean_state`) and UTF-8 helpers                                                |
 
 ## Usage
