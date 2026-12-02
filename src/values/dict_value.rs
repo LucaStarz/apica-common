@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use crate::results::Signal;
 use crate::values::{TypeValue, Value};
+use crate::constants::errors;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum DictKey {
@@ -24,7 +25,7 @@ impl DictKey {
             | Value::Boolean(None) | Value::Character(None) | Value::String(None) => Err(Signal::null_operation_error("hash")),
 
             _ => Err(Signal::error(
-                "TypeError",
+                errors::TYPE_ERROR,
                 "Dictionary keys must be scalar values (int, uint, bool, char or string)"
             )),
         }

@@ -10,8 +10,3 @@ pub const BUILTIN_PACKAGE_NAME: &str = "APICA";
 pub fn bytecode_file_name(app_name: &str) -> String {
     format!("{app_name}.{BYTECODE_EXTENSION}")
 }
-
-#[inline]
-pub fn distribuable_file_name(app_name: &str) -> String {
-    format!("{app_name}.{DISTRIBUABLE_EXTENSION}")
-}

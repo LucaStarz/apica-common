@@ -6,7 +6,7 @@ pub mod specification;
 pub mod r#type;
 pub mod format;
 
-pub use apica::{APICA_BYTECODE_COUNT, ApicaBytecode};
+pub use apica::{APICA_BYTECODE_COUNT, ApicaBytecode, RESERVED_APICA_BYTECODES};
 pub use builtin_function::{BUILTIN_FUNCTION_BYTECODE_COUNT, BuiltinFunctionBytecode};
 pub use builtin_method::{BUILTIN_METHOD_BYTECODE_COUNT, BuiltinMethodBytecode};
 pub use entrypoint::{ENTRYPOINT_BYTECODE_COUNT, EntrypointBytecode};
@@ -40,6 +40,19 @@ mod tests {
             BuiltinFunctionBytecode::from_u32(0x2A),
             Some(BuiltinFunctionBytecode::LoadNewApicaDistribuable)
         );
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x2C), Some(BuiltinFunctionBytecode::GetAppVersion));
+
+        // Reserved values name no variant.
+        for &raw in apica::RESERVED_APICA_BYTECODES {
+            assert_eq!(ApicaBytecode::from_u8(raw), None, "opcode {raw:#x}");
+        }
+        assert_eq!(ApicaBytecode::from_u8(0x38), Some(ApicaBytecode::LogicalNot));
+        assert_eq!(ApicaBytecode::from_u8(0x3B), Some(ApicaBytecode::MemberAccess));
+        assert_eq!(SpecificationBytecode::from_u16(0), None);
+        assert_eq!(SpecificationBytecode::from_u16(1), None);
+        assert_eq!(SpecificationBytecode::from_u16(2), Some(SpecificationBytecode::Title));
+        assert_eq!(SpecificationBytecode::from_u16(9), Some(SpecificationBytecode::LoggerActivation));
+        assert_eq!(SpecificationBytecode::from_u16(10), None);
 
         assert_eq!(TYPE_BYTECODE_COUNT, 14);
         assert_eq!(TypeBytecode::from_name("function"), Some(TypeBytecode::Function));

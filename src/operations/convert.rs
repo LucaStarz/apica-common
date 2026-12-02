@@ -62,7 +62,7 @@ fn convert_null(target: &TypeValue) -> Option<Element> {
             }))
         }
         TypeBytecode::Dict => {
-            let key_type = target.contained.get(0)?.clone();
+            let key_type = target.contained.first()?.clone();
             let value_type = target.contained.get(1)?.clone();
             Value::Dict(Box::new(DictValue {
                 entries: None,
