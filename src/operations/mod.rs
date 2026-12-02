@@ -27,6 +27,7 @@ pub mod right_increment;
 pub mod left_decrement;
 pub mod right_decrement;
 pub mod index;
+pub mod methods;
 
 pub use assign::assign;
 pub use convert::convert;

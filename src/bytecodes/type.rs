@@ -17,15 +17,18 @@ pub enum TypeBytecode {
     /// `function<return, param…>`: the first contained type is the return type
     /// (`null` for a function that returns nothing), the others are the parameters.
     Function = 0x0D,
+    /// `struct<Name>`: an instance of the user structure `Name`. In bytecode the name
+    /// follows the type, as a string.
+    Struct = 0x0E,
 }
 
-pub const TYPE_BYTECODE_COUNT: usize = (TypeBytecode::Function as usize) + 1;
+pub const TYPE_BYTECODE_COUNT: usize = (TypeBytecode::Struct as usize) + 1;
 
 impl TypeBytecode {
     pub const ALL: [Self; TYPE_BYTECODE_COUNT] = [
         Self::Null, Self::Any, Self::Int, Self::UnsignedInt, Self::Float, Self::Bool,
         Self::Char, Self::String, Self::Error, Self::Type, Self::Reference, Self::List,
-        Self::Dict, Self::Function,
+        Self::Dict, Self::Function, Self::Struct,
     ];
 
     pub const SOURCE_NAMEABLE: &'static [Self] = &[
@@ -65,6 +68,7 @@ impl TypeBytecode {
             Self::List => "list",
             Self::Dict => "dict",
             Self::Function => "function",
+            Self::Struct => "struct",
         }
     }
 }

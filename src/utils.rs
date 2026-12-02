@@ -26,6 +26,7 @@ pub fn boolean_state(value: &Value) -> bool {
         Value::List(l) => l.items.as_ref().is_some_and(|items| !items.is_empty()),
         Value::Dict(d) => d.entries.as_ref().is_some_and(|entries| !entries.is_empty()),
         Value::Function(f) => f.address.is_some(),
+        Value::Struct(s) => s.fields.is_some(),
     }
 }
 

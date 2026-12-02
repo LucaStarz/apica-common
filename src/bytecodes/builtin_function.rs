@@ -6,6 +6,7 @@ pub enum BuiltinFunctionBytecode {
     LoadNewApicaDistribuable = 0x2A,
     GetInstalledApps = 0x2B,
     GetAppVersion = 0x2C,
+    LoadAppIcon = 0x35,
 
     LogInfo = 0x02,
     LogInfoNewLine = 0x03,
@@ -29,6 +30,7 @@ pub enum BuiltinFunctionBytecode {
     LoadSpritesheet2D = 0x12,
     UnloadSpritesheet2D = 0x13,
     DrawSprite2DAt = 0x14,
+    DrawSprite2DScaledAt = 0x34,
     GetSpritesheet2DColumns = 0x15,
     GetSpritesheet2DRows = 0x16,
     GetSpritesheet2DFrames = 0x17,
@@ -54,10 +56,18 @@ pub enum BuiltinFunctionBytecode {
     LoadShader = 0x21,
     UnloadShader = 0x22,
     UseShader = 0x23,
+
+    DrawRectangleAt = 0x2D,
+    DrawRectangleOutlineAt = 0x2E,
+    DrawCircleAt = 0x2F,
+    DrawCircleOutlineAt = 0x30,
+    DrawEllipseAt = 0x31,
+    DrawEllipseOutlineAt = 0x32,
+    DrawLineAt = 0x33,
 }
 
 pub const BUILTIN_FUNCTION_BYTECODE_COUNT: usize =
-    (BuiltinFunctionBytecode::GetAppVersion as usize) + 1;
+    (BuiltinFunctionBytecode::LoadAppIcon as usize) + 1;
 
 impl BuiltinFunctionBytecode {
     #[inline(always)]

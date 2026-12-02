@@ -11,7 +11,7 @@ It has no external dependencies.
 | Module       | Purpose                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------- |
 | `bytecodes`  | Opcodes, builtin functions and methods, entrypoints, specification fields, types, format limits |
-| `values`     | The `Value` enum (with typed nulls) and `TypeValue`, `ListValue`, `DictValue`, `ErrorValue`, `ReferenceValue` |
+| `values`     | The `Value` enum (with typed nulls) and `TypeValue`, `ListValue`, `DictValue`, `ErrorValue`, `ReferenceValue`, `StructValue` |
 | `results`    | `Element` (value + modifiers), `Signal` (errors and control flow), `OperationResult`           |
 | `operations` | Arithmetic, bitwise, comparison, logical, assignment, indexing, conversion and `repr`         |
 | `constants`  | Error names, file extensions and default paths, keyboard key constants, hour formats          |

@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0]
+
+### Added
+
+- Structures: `TypeBytecode::Struct` (0x0E), whose name follows the type in bytecode;
+  `TypeValue::struct_name` and `TypeValue::structure`; `Value::Struct` (`StructValue`:
+  structure name and named fields). Conversion, assignment, equality (field by field),
+  truthiness and `repr` (`Vector2 { x: 1, y: 2 }`) support instances.
+- Opcodes `BuildStruct` (0x51), `FieldGet` (0x52), `FieldRef` (0x53) and `FieldSet`
+  (0x54).
+- `ReferenceValue::path`: the fields followed from the referenced slot.
+- Shape builtins: `DrawRectangleAt` (0x2D), `DrawRectangleOutlineAt` (0x2E),
+  `DrawCircleAt` (0x2F), `DrawCircleOutlineAt` (0x30), `DrawEllipseAt` (0x31),
+  `DrawEllipseOutlineAt` (0x32) and `DrawLineAt` (0x33).
+- `SpecificationBytecode::Icon` (0x0A, `icon` in source code): path of the
+  application's icon.
+- `constants::app_info`: name (`APICA::AppInfo`) and attributes of the builtin
+  structure describing an installed application.
+- Builtins `DrawSprite2DScaledAt` (0x34) and `LoadAppIcon` (0x35).
+- Builtin methods that modify their receiver: `Push` (0x08), `Pop` (0x09), `Insert`
+  (0x0A), `RemoveAt` (0x0B), `Remove` (0x0C) and `Clear` (0x0D)
+  (`BuiltinMethodBytecode::modifies_receiver`), implemented by
+  `operations::methods::call_on_place`, and the opcode `BuiltinMethodCallOnPlace`
+  (0x55) that calls them on a reference to the receiver.
+
+### Changed
+
+- `BYTECODE_VERSION` is 2.
+
 ## [0.7.0]
 
 ### Added

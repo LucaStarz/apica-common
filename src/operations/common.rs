@@ -216,7 +216,29 @@ pub fn equals_value(left: &Value, right: &Value) -> Option<bool> {
         },
         Value::Reference(l) => match right {
             Value::Null => Some(l.index.is_none()),
-            Value::Reference(r) => Some(l.index == r.index),
+            Value::Reference(r) => Some(l.index == r.index && l.path == r.path),
+            _ => None,
+        },
+        // Two instances are equal when they are of the same structure and their fields
+        // are equal one by one.
+        Value::Struct(l) => match right {
+            Value::Null => Some(l.fields.is_none()),
+            Value::Struct(r) => {
+                if l.name != r.name {
+                    return Some(false);
+                }
+                match (&l.fields, &r.fields) {
+                    (None, None) => Some(true),
+                    (Some(lf), Some(rf)) => Some(
+                        lf.len() == rf.len()
+                            && lf
+                                .iter()
+                                .zip(rf.iter())
+                                .all(|((_, a), (_, b))| equals_value(a, b) == Some(true)),
+                    ),
+                    _ => Some(false),
+                }
+            }
             _ => None,
         },
         Value::Function(l) => match right {
