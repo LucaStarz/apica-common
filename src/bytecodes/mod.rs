@@ -19,14 +19,15 @@ mod tests {
 
     #[test]
     fn bytecode_counts_and_roundtrips() {
-        assert_eq!(APICA_BYTECODE_COUNT, 0x56);
+        assert_eq!(APICA_BYTECODE_COUNT, 0x57);
         assert_eq!(ApicaBytecode::from_u8(0x4C), Some(ApicaBytecode::BuildDict));
         assert_eq!(ApicaBytecode::from_u8(0x4D), Some(ApicaBytecode::BuildError));
         assert_eq!(ApicaBytecode::from_u8(0x50), Some(ApicaBytecode::CallValue));
         assert_eq!(ApicaBytecode::from_u8(0x51), Some(ApicaBytecode::BuildStruct));
         assert_eq!(ApicaBytecode::from_u8(0x54), Some(ApicaBytecode::FieldSet));
         assert_eq!(ApicaBytecode::from_u8(0x55), Some(ApicaBytecode::BuiltinMethodCallOnPlace));
-        assert_eq!(ApicaBytecode::from_u8(0x56), None);
+        assert_eq!(ApicaBytecode::from_u8(0x56), Some(ApicaBytecode::BuiltinMethodCallWithArguments));
+        assert_eq!(ApicaBytecode::from_u8(0x57), None);
 
         // `from_u32` transmutes: every value below the count must be a declared builtin.
         let count = BUILTIN_FUNCTION_BYTECODE_COUNT as u32;
@@ -47,6 +48,31 @@ mod tests {
         assert_eq!(BuiltinFunctionBytecode::from_u32(0x2D), Some(BuiltinFunctionBytecode::DrawRectangleAt));
         assert_eq!(BuiltinFunctionBytecode::from_u32(0x33), Some(BuiltinFunctionBytecode::DrawLineAt));
         assert_eq!(BuiltinFunctionBytecode::from_u32(0x35), Some(BuiltinFunctionBytecode::LoadAppIcon));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x36), Some(BuiltinFunctionBytecode::RandomInt));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x3D), Some(BuiltinFunctionBytecode::Abs));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x50), Some(BuiltinFunctionBytecode::ParseInt));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x59), Some(BuiltinFunctionBytecode::GetMouseWheel));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x5A), Some(BuiltinFunctionBytecode::GetWindowWidth));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x66), Some(BuiltinFunctionBytecode::IsPointInCircle));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x67), Some(BuiltinFunctionBytecode::DrawSprite2DExAt));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x6F), Some(BuiltinFunctionBytecode::RGBAColor));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x70), Some(BuiltinFunctionBytecode::LoadSound));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x7A), Some(BuiltinFunctionBytecode::HSVColor));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x87), Some(BuiltinFunctionBytecode::ShakeCamera));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x8A), Some(BuiltinFunctionBytecode::DrawRoundedRectangleOutlineAt));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x8B), None);
+        assert_eq!(BUILTIN_FUNCTION_BYTECODE_COUNT, 0x8B);
+
+        let count = BUILTIN_METHOD_BYTECODE_COUNT as u32;
+        for raw in 0..count {
+            let method = BuiltinMethodBytecode::from_u32(raw);
+            assert_eq!(method.map(|m| m as u32), Some(raw), "method {raw:#x}");
+        }
+        assert_eq!(BUILTIN_METHOD_BYTECODE_COUNT, 0x1F);
+        assert_eq!(BuiltinMethodBytecode::from_u32(0x1E), Some(BuiltinMethodBytecode::Shuffle));
+        assert!(BuiltinMethodBytecode::Sort.modifies_receiver());
+        assert!(!BuiltinMethodBytecode::Split.modifies_receiver());
+        assert!(BuiltinMethodBytecode::Length.is_property() && !BuiltinMethodBytecode::Trim.is_property());
 
         // Reserved values name no variant.
         for &raw in apica::RESERVED_APICA_BYTECODES {

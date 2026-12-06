@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0]
+
+### Added
+
+- Builtin function bytecodes `0x36` to `0x59`: random (`RandomInt` … `SetRandomSeed`),
+  maths (`Abs` … `Angle`), conversions (`ParseInt`, `ParseUint`, `ParseFloat`) and
+  mouse (`GetMouseX` … `GetMouseWheel`).
+- `constants::mouse_buttons::ApicaMouseButton`, the builtin enumeration
+  `APICA::MouseButton` (`Left` = 1, `Right`, `Middle`, `Back`, `Forward`).
+- Builtin function bytecodes `0x5A` to `0x66`: window and renderer size, `GetFPS`,
+  `GetElapsedTime`, `MeasureTextWidth` / `Height` and the collision builtins.
+- Opcode `BuiltinMethodCallWithArguments` (`0x56`): a method that does not modify its
+  receiver, with arguments.
+- Builtin method bytecodes `0x0E` to `0x1E` (`contains` … `shuffle`),
+  `BuiltinMethodBytecode::is_property`, and in `operations::methods`: `reverse` and
+  `sort` in `call_on_place`, `shuffle` with a caller-given generator, and
+  `compare_values`, the order of `sort`.
+- Builtin function bytecodes `0x67` to `0x6F`: `DrawSprite2DExAt`, `DrawTriangleAt`,
+  `DrawTriangleOutlineAt`, `SetCamera`, `ResetCamera`, `GetMouseWorldX`,
+  `GetMouseWorldY`, `RGBColor` and `RGBAColor`.
+- Builtin function bytecodes `0x70` to `0x8A`: audio (`LoadSound` … `GetMasterVolume`),
+  colours (`HSVColor`, `LerpColor`, `ColorWithAlpha`), easing, `Wrap`, `MoveTowards`,
+  `Asin`, `Acos`, `Log`, `Exp`, `Noise2D`, `ShakeCamera`, `DisplayTextColoredAt` and
+  the rounded rectangles.
+
+### Changed
+
+- Bytecode version 3 (`BYTECODE_VERSION`): programs using the new opcode and
+  builtins are refused by older systems instead of failing on an unknown bytecode.
+
 ## [0.8.0]
 
 ### Added
@@ -253,7 +283,9 @@ per-type value files (`int.rs`, `float.rs`, `string.rs`, …) are replaced by a 
 - `bytecodes::types` (replaced by `bytecodes::type` / `TypeBytecode`).
 - The previous `ci-cd.yml` workflow (replaced by `release.yml`).
 
-[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.9.0
+[0.8.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.8.0
 [0.7.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.7.0
 [0.6.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.6.0
 [0.5.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.5.0

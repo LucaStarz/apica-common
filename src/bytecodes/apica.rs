@@ -116,9 +116,14 @@ pub enum ApicaBytecode {
     /// (the first deepest) then a reference to the receiver, calls the method, which
     /// modifies the receiver in place, and pushes its result (`null` when it has none).
     BuiltinMethodCallOnPlace = 0x55,
+    /// `BuiltinMethodCallWithArguments <u32 method> <u8 argument count>`: pops the
+    /// arguments (the first deepest) then the receiver, and pushes the result of the
+    /// method, which does not modify its receiver. `BuiltinMethodCall` is the same
+    /// without arguments.
+    BuiltinMethodCallWithArguments = 0x56,
 }
 
-pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::BuiltinMethodCallOnPlace as usize) + 1;
+pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::BuiltinMethodCallWithArguments as usize) + 1;
 
 /// Values below `APICA_BYTECODE_COUNT` that name no opcode (former `LogicalAnd` and
 /// `LogicalOr`).

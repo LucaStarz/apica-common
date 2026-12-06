@@ -64,10 +64,110 @@ pub enum BuiltinFunctionBytecode {
     DrawEllipseAt = 0x31,
     DrawEllipseOutlineAt = 0x32,
     DrawLineAt = 0x33,
+
+    RandomInt = 0x36,
+    RandomUint = 0x37,
+    RandomFloat = 0x38,
+    RandomFloatRange = 0x39,
+    RandomBool = 0x3A,
+    Chance = 0x3B,
+    SetRandomSeed = 0x3C,
+
+    /// Numeric builtins: the result has the type of the arguments (`float` if one is a
+    /// float, else `int` if one is an int, else `uint`).
+    Abs = 0x3D,
+    Sign = 0x3E,
+    Min = 0x3F,
+    Max = 0x40,
+    Clamp = 0x41,
+    Sqrt = 0x42,
+    Pow = 0x43,
+    Floor = 0x44,
+    Ceil = 0x45,
+    Round = 0x46,
+    Lerp = 0x47,
+    Sin = 0x48,
+    Cos = 0x49,
+    Tan = 0x4A,
+    Atan2 = 0x4B,
+    ToRadians = 0x4C,
+    ToDegrees = 0x4D,
+    Distance = 0x4E,
+    Angle = 0x4F,
+
+    ParseInt = 0x50,
+    ParseUint = 0x51,
+    ParseFloat = 0x52,
+
+    GetMouseX = 0x53,
+    GetMouseY = 0x54,
+    IsMouseButtonJustReleased = 0x55,
+    IsMouseButtonReleased = 0x56,
+    IsMouseButtonJustPressed = 0x57,
+    IsMouseButtonPressed = 0x58,
+    GetMouseWheel = 0x59,
+
+    GetWindowWidth = 0x5A,
+    GetWindowHeight = 0x5B,
+    GetRendererWidth = 0x5C,
+    GetRendererHeight = 0x5D,
+    GetFPS = 0x5E,
+    GetElapsedTime = 0x5F,
+    MeasureTextWidth = 0x60,
+    MeasureTextHeight = 0x61,
+
+    CheckRectsCollision = 0x62,
+    CheckCirclesCollision = 0x63,
+    CheckCircleRectCollision = 0x64,
+    IsPointInRect = 0x65,
+    IsPointInCircle = 0x66,
+
+    DrawSprite2DExAt = 0x67,
+    DrawTriangleAt = 0x68,
+    DrawTriangleOutlineAt = 0x69,
+    SetCamera = 0x6A,
+    ResetCamera = 0x6B,
+    GetMouseWorldX = 0x6C,
+    GetMouseWorldY = 0x6D,
+    /// Colours are `0xAARRGGBB`: `RGBColor` gives an opaque one (`0xFF` alpha).
+    RGBColor = 0x6E,
+    RGBAColor = 0x6F,
+
+    /// Sounds are loaded from the application directory; one of them can be played as
+    /// the music (a single channel per application).
+    LoadSound = 0x70,
+    UnloadSound = 0x71,
+    PlaySound = 0x72,
+    PlayMusic = 0x73,
+    StopMusic = 0x74,
+    PauseMusic = 0x75,
+    ResumeMusic = 0x76,
+    SetMusicVolume = 0x77,
+    SetMasterVolume = 0x78,
+    GetMasterVolume = 0x79,
+
+    HSVColor = 0x7A,
+    LerpColor = 0x7B,
+    ColorWithAlpha = 0x7C,
+    EaseIn = 0x7D,
+    EaseOut = 0x7E,
+    EaseInOut = 0x7F,
+    Wrap = 0x80,
+    MoveTowards = 0x81,
+    Asin = 0x82,
+    Acos = 0x83,
+    Log = 0x84,
+    Exp = 0x85,
+    Noise2D = 0x86,
+
+    ShakeCamera = 0x87,
+    DisplayTextColoredAt = 0x88,
+    DrawRoundedRectangleAt = 0x89,
+    DrawRoundedRectangleOutlineAt = 0x8A,
 }
 
 pub const BUILTIN_FUNCTION_BYTECODE_COUNT: usize =
-    (BuiltinFunctionBytecode::LoadAppIcon as usize) + 1;
+    (BuiltinFunctionBytecode::DrawRoundedRectangleOutlineAt as usize) + 1;
 
 impl BuiltinFunctionBytecode {
     #[inline(always)]
