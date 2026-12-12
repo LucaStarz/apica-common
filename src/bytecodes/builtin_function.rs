@@ -164,10 +164,77 @@ pub enum BuiltinFunctionBytecode {
     DisplayTextColoredAt = 0x88,
     DrawRoundedRectangleAt = 0x89,
     DrawRoundedRectangleOutlineAt = 0x8A,
+
+    // Files of the application, in its own directory.
+    OpenFile = 0x8B,
+    CloseFile = 0x8C,
+    ReadFile = 0x8D,
+    ReadLine = 0x8E,
+    WriteFile = 0x8F,
+    WriteLine = 0x90,
+    FileExists = 0x91,
+    DeleteFile = 0x92,
+    ListFiles = 0x93,
+    CreateDirectory = 0x94,
+
+    HexColor = 0x95,
+
+    // Inputs and window.
+    GetCharPressed = 0x96,
+    IsGamepadConnected = 0x97,
+    IsGamepadButtonPressed = 0x98,
+    IsGamepadButtonJustPressed = 0x99,
+    IsGamepadButtonJustReleased = 0x9A,
+    IsGamepadButtonReleased = 0x9B,
+    GetGamepadAxis = 0x9C,
+    SetFullscreen = 0x9D,
+    IsFullscreen = 0x9E,
+    SetCursorVisible = 0x9F,
+    GetClipboardText = 0xA0,
+    SetClipboardText = 0xA1,
+
+    // Audio.
+    StopSound = 0xA2,
+    SetSoundPitch = 0xA3,
+    IsSoundPlaying = 0xA4,
+    IsMusicPlaying = 0xA5,
+    GetMusicPosition = 0xA6,
+    SeekMusic = 0xA7,
+
+    // Colours.
+    GetColorRed = 0xA8,
+    GetColorGreen = 0xA9,
+    GetColorBlue = 0xAA,
+    GetColorAlpha = 0xAB,
+    LightenColor = 0xAC,
+    DarkenColor = 0xAD,
+    InvertColor = 0xAE,
+
+    // Drawing.
+    DrawPixelAt = 0xAF,
+    DrawPolygonAt = 0xB0,
+    DrawPolygonOutlineAt = 0xB1,
+    DrawArcAt = 0xB2,
+    DrawSectorAt = 0xB3,
+    CreateCanvas = 0xB4,
+    UnloadCanvas = 0xB5,
+    BeginCanvas = 0xB6,
+    EndCanvas = 0xB7,
+    ClearCanvas = 0xB8,
+    DrawCanvasAt = 0xB9,
+    DrawCanvasExAt = 0xBA,
+
+    // Maths, text and time.
+    SmoothStep = 0xBB,
+    Fract = 0xBC,
+    Hypot = 0xBD,
+    Remap = 0xBE,
+    FormatFloat = 0xBF,
+    GetActualTimestamp = 0xC0,
 }
 
 pub const BUILTIN_FUNCTION_BYTECODE_COUNT: usize =
-    (BuiltinFunctionBytecode::DrawRoundedRectangleOutlineAt as usize) + 1;
+    (BuiltinFunctionBytecode::GetActualTimestamp as usize) + 1;
 
 impl BuiltinFunctionBytecode {
     #[inline(always)]

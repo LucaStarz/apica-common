@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0]
+
+### Added
+
+- Builtin function bytecodes `0x8B` to `0x94`: `OpenFile`, `CloseFile`, `ReadFile`,
+  `ReadLine`, `WriteFile`, `WriteLine`, `FileExists`, `DeleteFile`, `ListFiles` and
+  `CreateDirectory`; `0x95`: `HexColor`.
+- Builtin function bytecodes `0x96` to `0xC0`: typed text and gamepads
+  (`GetCharPressed`, `IsGamepadConnected`, `IsGamepadButtonPressed`,
+  `IsGamepadButtonJustPressed`, `IsGamepadButtonJustReleased`, `IsGamepadButtonReleased`,
+  `GetGamepadAxis`), window and clipboard (`SetFullscreen`, `IsFullscreen`,
+  `SetCursorVisible`, `GetClipboardText`, `SetClipboardText`), audio (`StopSound`,
+  `SetSoundPitch`, `IsSoundPlaying`, `IsMusicPlaying`, `GetMusicPosition`, `SeekMusic`),
+  colours (`GetColorRed`, `GetColorGreen`, `GetColorBlue`, `GetColorAlpha`,
+  `LightenColor`, `DarkenColor`, `InvertColor`), drawing (`DrawPixelAt`,
+  `DrawPolygonAt`, `DrawPolygonOutlineAt`, `DrawArcAt`, `DrawSectorAt`) and canvases
+  (`CreateCanvas`, `UnloadCanvas`, `BeginCanvas`, `EndCanvas`, `ClearCanvas`,
+  `DrawCanvasAt`, `DrawCanvasExAt`), and utilities (`SmoothStep`, `Fract`, `Hypot`,
+  `Remap`, `FormatFloat`, `GetActualTimestamp`).
+- Builtin method bytecodes `0x1F` (`Serialize`) and `0x20` (`Deserialize`), and
+  `operations::serialize` / `operations::deserialize`: a text form of values that keeps
+  their exact type (`list<int!>[1, -2]`, `12u`, `null<string>`, `struct<Save>{…}`).
+- Builtin method bytecodes `0x21` to `0x34`: `Join`, `Repeat`, `PadLeft`, `PadRight`,
+  `CharAt`, `Chars`, `Count`, `LastIndexOf`, `IsDigit`, `IsAlpha`, `IsWhitespace`,
+  `TrimStart`, `TrimEnd`, `Slice`, `First`, `Last`, `Sum`, `Min`, `Max`, `Get`; and
+  `0x35` to `0x37`, modifying their receiver: `Extend`, `Fill` (lists) and `Merge`
+  (dictionaries), done by `call_on_place`; `0x38` to `0x3A`: `ToInt`, `ToUint` and
+  `ToFloat` (strings).
+- `constants::file_mode::ApicaFileMode`, the builtin enumeration `APICA::FileMode`
+  (`Read` = 1, `Overwrite`, `Append`, `CreateNew`, `ReadWrite`).
+- `constants::gamepad`: `ApicaGamepadButton` (`South` = 1 … `DpadRight` = 17) and
+  `ApicaGamepadAxis` (`LeftX` = 1 … `RightTrigger` = 6), the builtin enumerations
+  `APICA::GamepadButton` and `APICA::GamepadAxis`, and `MAX_GAMEPADS` (4).
+- `values::HandleType` and `TypeValue::handle`: the resource types
+  `builtin<spritesheet>`, `builtin<font>`, `builtin<shader>`, `builtin<sound>` and
+  `builtin<file>` and `builtin<canvas>`, and the colour type `builtin<color>`, plain `uint` values at runtime that only
+  collect their own kind at compile time. `TypeValue::without_nominal` drops the
+  enumeration or handle of a type.
+- Error names `FileError` and `SerializationError`.
+
+### Changed
+
+- `BYTECODE_VERSION` is now 4.
+
 ## [0.9.0]
 
 ### Added

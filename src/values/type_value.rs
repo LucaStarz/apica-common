@@ -13,6 +13,52 @@ pub struct TypeValue {
     /// Name of the structure of a `Struct` type (`struct<Vector2>`). Unlike `enum_name`
     /// it is written to bytecode: structures exist at runtime.
     pub struct_name: Option<Box<str>>,
+    /// Compile time only: the resource a `UnsignedInt` designates (`builtin<font>`…).
+    /// Like `enum_name`, a handle is a plain `uint` at runtime, so this is never
+    /// written to bytecode and is always `None` in the VM.
+    pub handle: Option<HandleType>,
+}
+
+/// A value of the system carried by a `uint`: the resources `builtin<spritesheet>`,
+/// `builtin<font>`, `builtin<shader>`, `builtin<sound>`, `builtin<file>` and
+/// `builtin<canvas>` (identifiers given to an application) and `builtin<color>` (an `0xAARRGGBB` colour). Each one only
+/// collects its own values, so a font cannot be passed where a sound is expected.
+/// `builtin<font>`: the written form of a [`HandleType`].
+pub const BUILTIN_TYPE_NAME: &str = "builtin";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HandleType {
+    Spritesheet,
+    Font,
+    Shader,
+    Sound,
+    File,
+    Color,
+    Canvas,
+}
+
+impl HandleType {
+    pub const ALL: [Self; 7] =
+        [Self::Spritesheet, Self::Font, Self::Shader, Self::Sound, Self::File, Self::Color, Self::Canvas];
+
+    /// Name of the resource inside `builtin<…>`.
+    #[inline]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Spritesheet => "spritesheet",
+            Self::Font => "font",
+            Self::Shader => "shader",
+            Self::Sound => "sound",
+            Self::File => "file",
+            Self::Color => "color",
+            Self::Canvas => "canvas",
+        }
+    }
+
+    #[inline]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|h| h.name() == name)
+    }
 }
 
 impl TypeValue {
@@ -24,6 +70,7 @@ impl TypeValue {
             contained: Vec::new(),
             enum_name: None,
             struct_name: None,
+            handle: None,
         }
     }
 
@@ -36,6 +83,7 @@ impl TypeValue {
             contained: Vec::new(),
             enum_name: None,
             struct_name: Some(name.into()),
+            handle: None,
         }
     }
 
@@ -48,7 +96,31 @@ impl TypeValue {
             contained: Vec::new(),
             enum_name: Some(name.into()),
             struct_name: None,
+            handle: None,
         }
+    }
+
+    /// A handle (`builtin<font>!`): a `uint` that only collects handles of the same
+    /// kind.
+    #[inline]
+    pub fn handle(handle: HandleType, is_nullable: bool) -> Self {
+        Self {
+            kind: TypeBytecode::UnsignedInt,
+            is_nullable,
+            contained: Vec::new(),
+            enum_name: None,
+            struct_name: None,
+            handle: Some(handle),
+        }
+    }
+
+    /// The same type without what only the compiler knows (enumeration, handle): the
+    /// plain number of arithmetic results.
+    #[inline]
+    pub fn without_nominal(mut self) -> Self {
+        self.enum_name = None;
+        self.handle = None;
+        self
     }
 
     #[inline]
@@ -59,6 +131,7 @@ impl TypeValue {
             contained,
             enum_name: None,
             struct_name: None,
+            handle: None,
         }
     }
 
@@ -90,6 +163,10 @@ impl TypeValue {
         // An enumeration only collects its own values; its values are plain numbers for
         // any other numeric type.
         if self.enum_name.is_some() && self.enum_name != other.enum_name {
+            return false;
+        }
+        // Likewise, a handle only collects handles of its kind.
+        if self.handle.is_some() && self.handle != other.handle {
             return false;
         }
         // A structure only collects instances of the same structure.
@@ -131,6 +208,13 @@ impl fmt::Display for TypeValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(name) = &self.enum_name {
             write!(f, "enum<{name}>")?;
+            if !self.is_nullable {
+                write!(f, "!")?;
+            }
+            return Ok(());
+        }
+        if let Some(handle) = self.handle {
+            write!(f, "{BUILTIN_TYPE_NAME}<{}>", handle.name())?;
             if !self.is_nullable {
                 write!(f, "!")?;
             }

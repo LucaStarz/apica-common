@@ -21,3 +21,5 @@ pub const METHOD_ERROR: &str = "MethodError";
 pub const MEMBER_ACCESS_ERROR: &str = "MemberAccessError";
 pub const INVALID_LANGUAGE_ERROR: &str = "InvalidLanguageError";
 pub const DISTRIBUABLE_INSTALL_ERROR: &str = "DistribuableInstallError";
+pub const FILE_ERROR: &str = "FileError";
+pub const SERIALIZATION_ERROR: &str = "SerializationError";

@@ -11,10 +11,10 @@ It has no external dependencies.
 | Module       | Purpose                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------- |
 | `bytecodes`  | Opcodes, builtin functions and methods, entrypoints, specification fields, types, format limits |
-| `values`     | The `Value` enum (with typed nulls) and `TypeValue`, `ListValue`, `DictValue`, `ErrorValue`, `ReferenceValue`, `StructValue` |
+| `values`     | The `Value` enum (with typed nulls) and `TypeValue` (with the compile-time `HandleType`), `ListValue`, `DictValue`, `ErrorValue`, `ReferenceValue`, `StructValue` |
 | `results`    | `Element` (value + modifiers), `Signal` (errors and control flow), `OperationResult`           |
-| `operations` | Arithmetic, bitwise, comparison, logical, assignment, indexing, conversion and `repr`         |
-| `constants`  | Error names, file extensions and default paths, keyboard key constants, hour formats          |
+| `operations` | Arithmetic, bitwise, comparison, logical, assignment, indexing, conversion, `repr`, `serialize` / `deserialize` |
+| `constants`  | Error names, file extensions and default paths, keyboard keys, hour formats, mouse buttons, gamepad buttons and axes, file modes |
 | `utils`      | Truthiness (`boolean_state`) and UTF-8 helpers                                                |
 
 ## Usage
