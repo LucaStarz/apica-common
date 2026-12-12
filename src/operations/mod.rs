@@ -28,6 +28,7 @@ pub mod left_decrement;
 pub mod right_decrement;
 pub mod index;
 pub mod methods;
+pub mod serialize;
 
 pub use assign::assign;
 pub use convert::convert;
@@ -57,6 +58,7 @@ pub use right_increment::right_increment;
 pub use left_decrement::left_decrement;
 pub use right_decrement::right_decrement;
 pub use index::{index, index_assign};
+pub use serialize::{deserialize, serialize};
 
 use crate::results::{Element, OperationResult};
 use crate::values::Value;

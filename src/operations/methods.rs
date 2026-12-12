@@ -1,6 +1,6 @@
 //! Builtin methods that modify their receiver: `push`, `pop`, `insert`, `remove_at`,
-//! `remove` and `clear` on lists, strings and dictionaries, `reverse`, `sort` and
-//! `shuffle` on lists.
+//! `remove` and `clear` on lists, strings and dictionaries, `reverse`, `sort`,
+//! `shuffle`, `extend` and `fill` on lists, `merge` on dictionaries.
 
 use std::cmp::Ordering;
 
@@ -62,6 +62,27 @@ pub fn call_on_place(target: &mut Value, method: BuiltinMethodBytecode, args: &[
             items.sort_by(|a, b| compare_values(a, b).unwrap_or(Ordering::Equal));
             Value::Null
         }
+        (Value::List(list), M::Extend) => {
+            let added = match &arg(0)?.value {
+                Value::List(other) => other.items.as_ref().ok_or_else(Signal::not_nullable_operation_error)?,
+                Value::Null => return Err(Signal::not_nullable_operation_error()),
+                _ => return Err(Signal::error(errors::TYPE_ERROR, "Method `extend` takes a list")),
+            };
+            // Converted first: a failure leaves the list as it was.
+            let added = added
+                .iter()
+                .map(|v| element_of(&Element::init(v.clone()), &list.r#type, name))
+                .collect::<Result<Vec<_>, _>>()?;
+            items(&mut list.items, name)?.extend(added);
+            Value::Null
+        }
+        (Value::List(list), M::Fill) => {
+            let value = element_of(arg(0)?, &list.r#type, name)?;
+            for item in items(&mut list.items, name)? {
+                *item = value.clone();
+            }
+            Value::Null
+        }
         (Value::List(_), M::Shuffle) => {
             return Err(Signal::error(
                 errors::METHOD_ERROR,
@@ -111,6 +132,22 @@ pub fn call_on_place(target: &mut Value, method: BuiltinMethodBytecode, args: &[
                     convert(&Element::init(Value::Null), &nullable, true)?.value
                 }
             }
+        }
+        (Value::Dict(dict), M::Merge) => {
+            let other = match &arg(0)?.value {
+                Value::Dict(other) => other.entries.as_ref().ok_or_else(Signal::not_nullable_operation_error)?,
+                Value::Null => return Err(Signal::not_nullable_operation_error()),
+                _ => return Err(Signal::error(errors::TYPE_ERROR, "Method `merge` takes a dict")),
+            };
+            // Converted first: a failure leaves the dictionary as it was.
+            let mut added = Vec::with_capacity(other.len());
+            for (key, value) in other {
+                let key = dict_key(&Element::init(key.to_value()), &dict.key_type)?;
+                added.push((key, element_of(&Element::init(value.clone()), &dict.value_type, name)?));
+            }
+            let entries = dict.entries.as_mut().ok_or_else(|| Signal::null_method_error(name))?;
+            entries.extend(added);
+            Value::Null
         }
         (Value::Dict(dict), M::Clear) => {
             dict.entries.as_mut().ok_or_else(|| Signal::null_method_error(name))?.clear();
@@ -172,7 +209,7 @@ pub fn compare_values(a: &Value, b: &Value) -> Result<Ordering, Signal> {
     ordering.ok_or_else(|| {
         Signal::error(
             errors::TYPE_ERROR,
-            format!("Method `sort` cannot compare {} and {}", repr(&Element::init(a.clone())), repr(&Element::init(b.clone()))),
+            format!("Cannot order {} and {}", repr(&Element::init(a.clone())), repr(&Element::init(b.clone()))),
         )
     })
 }
@@ -182,11 +219,16 @@ pub const fn receivers(method: BuiltinMethodBytecode) -> &'static str {
     use BuiltinMethodBytecode as M;
     match method {
         M::Push | M::Pop | M::Clear => "list, string or dict",
-        M::Insert | M::RemoveAt | M::Reverse | M::Sort | M::Shuffle | M::RandomChoice => "list",
-        M::Remove | M::Keys | M::Values | M::HasKey => "dict",
-        M::Contains | M::IndexOf => "string or list",
+        M::Insert | M::RemoveAt | M::Reverse | M::Sort | M::Shuffle | M::RandomChoice | M::Join
+        | M::Slice | M::First | M::Last | M::Min | M::Max | M::Extend | M::Fill => "list",
+        M::Sum => "list of numbers",
+        M::Remove | M::Keys | M::Values | M::HasKey | M::Get | M::Merge => "dict",
+        M::Contains | M::IndexOf | M::LastIndexOf | M::Count => "string or list",
+        M::IsDigit | M::IsAlpha | M::IsWhitespace => "char or string",
         M::StartsWith | M::EndsWith | M::ToUpper | M::ToLower | M::Trim | M::Split | M::Replace
-        | M::Substring => "string",
+        | M::Substring | M::Deserialize | M::Repeat | M::PadLeft | M::PadRight | M::CharAt
+        | M::Chars | M::TrimStart | M::TrimEnd | M::ToInt | M::ToUint | M::ToFloat => "string",
+        M::Serialize => "any value but a function, a reference, a type or an error",
         _ => "string, list or dict",
     }
 }
@@ -378,5 +420,40 @@ mod tests {
         call_on_place(&mut d, M::Clear, &[]).unwrap();
         assert_eq!(call_on_place(&mut d, M::Clear, &[]).unwrap().value, Value::Null);
         assert!(matches!(&d, Value::Dict(d) if d.entries.as_ref().is_some_and(|e| e.is_empty())));
+    }
+
+    #[test]
+    fn extending_filling_and_merging() {
+        let float = TypeValue::new(TypeBytecode::Float, false);
+        let int = TypeValue::new(TypeBytecode::Int, false);
+        let mut l = list(vec![Value::Float(Some(1.0))], float.clone());
+        let ints = list(vec![Value::Integer(Some(2)), Value::Integer(Some(3))], int.clone());
+        call_on_place(&mut l, M::Extend, &[el(ints)]).unwrap();
+        assert_eq!(repr(&el(l.clone())), "[1.0, 2.0, 3.0]");
+        // A list that does not convert leaves the receiver as it was.
+        let mixed = list(vec![Value::Integer(Some(4)), Value::string("x")], TypeValue::new(TypeBytecode::Any, true));
+        assert_eq!(error_name(call_on_place(&mut l, M::Extend, &[el(mixed)])), errors::TYPE_ERROR);
+        assert_eq!(repr(&el(l.clone())), "[1.0, 2.0, 3.0]");
+        assert_eq!(error_name(call_on_place(&mut l, M::Extend, &[el(Value::Integer(Some(1)))])), errors::TYPE_ERROR);
+        call_on_place(&mut l, M::Fill, &[el(Value::Integer(Some(0)))]).unwrap();
+        assert_eq!(repr(&el(l.clone())), "[0.0, 0.0, 0.0]");
+        assert_eq!(error_name(call_on_place(&mut l, M::Fill, &[el(Value::Null)])), errors::NULLABILITY_ERROR);
+
+        let dict = |pairs: &[(&str, i64)]| {
+            let entries = pairs.iter().map(|(k, v)| (DictKey::String((*k).into()), Value::Integer(Some(*v)))).collect();
+            Value::Dict(Box::new(DictValue {
+                key_type: TypeValue::new(TypeBytecode::String, false),
+                value_type: int.clone(),
+                entries: Some(entries),
+            }))
+        };
+        let mut d = dict(&[("a", 1), ("b", 2)]);
+        call_on_place(&mut d, M::Merge, &[el(dict(&[("b", 20), ("c", 30)]))]).unwrap();
+        let Value::Dict(merged) = &d else { unreachable!() };
+        let entries = merged.entries.as_ref().unwrap();
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[&DictKey::String("b".into())], Value::Integer(Some(20)));
+        assert_eq!(error_name(call_on_place(&mut d, M::Merge, &[el(Value::Null)])), errors::NULLABILITY_ERROR);
+        assert_eq!(error_name(call_on_place(&mut d, M::Extend, &[el(Value::Null)])), errors::METHOD_ERROR);
     }
 }

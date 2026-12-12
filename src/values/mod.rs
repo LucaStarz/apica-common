@@ -9,7 +9,7 @@ pub mod struct_value;
 pub use error_value::ErrorValue;
 pub use list_value::ListValue;
 pub use reference_value::ReferenceValue;
-pub use type_value::TypeValue;
+pub use type_value::{BUILTIN_TYPE_NAME, HandleType, TypeValue};
 pub use function_value::FunctionValue;
 pub use struct_value::StructValue;
 
@@ -136,6 +136,23 @@ mod tests {
         assert!(TypeValue::enumeration("Color", true).can_collect(&TypeValue::new(TypeBytecode::Null, true)));
         assert_eq!(format!("{color}"), "enum<Color>!");
         assert_eq!(format!("{}", TypeValue::enumeration("APICA::Key", true)), "enum<APICA::Key>");
+    }
+
+    #[test]
+    fn handle_types_only_collect_their_own_kind() {
+        let font = TypeValue::handle(HandleType::Font, false);
+        let sound = TypeValue::handle(HandleType::Sound, false);
+        let uint = TypeValue::new(TypeBytecode::UnsignedInt, false);
+        assert!(font.can_collect(&font));
+        assert!(!font.can_collect(&sound));
+        assert!(!font.can_collect(&uint));
+        assert!(uint.can_collect(&font));
+        assert!(TypeValue::handle(HandleType::File, true).can_collect(&TypeValue::new(TypeBytecode::Null, true)));
+        assert_eq!(format!("{font}"), "builtin<font>!");
+        assert_eq!(format!("{}", TypeValue::handle(HandleType::Spritesheet, true)), "builtin<spritesheet>");
+        assert_eq!(font.clone().without_nominal(), uint);
+        assert_eq!(HandleType::from_name("file"), Some(HandleType::File));
+        assert_eq!(HandleType::from_name("uint"), None);
     }
 
     #[test]
