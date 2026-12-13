@@ -285,10 +285,33 @@ pub enum BuiltinFunctionBytecode {
     WorldToScreenY = 0xE4,
     SetCameraBounds = 0xE5,
     SetCameraRotation = 0xE6,
+
+    // Timers and animations, run by the virtual machine before `update`.
+    After = 0xE7,
+    Every = 0xE8,
+    Tween = 0xE9,
+    CancelTimer = 0xEA,
+    IsTimerActive = 0xEB,
+
+    // Particles.
+    ParticleConfig = 0xEC,
+    EmitParticles = 0xED,
+    DrawParticles = 0xEE,
+    ClearParticles = 0xEF,
+    GetParticleCount = 0xF0,
+
+    FindPath = 0xF1,
+
+    // Named actions.
+    BindAction = 0xF2,
+    IsActionPressed = 0xF3,
+    IsActionJustPressed = 0xF4,
+    IsActionJustReleased = 0xF5,
+    IsActionReleased = 0xF6,
 }
 
 pub const BUILTIN_FUNCTION_BYTECODE_COUNT: usize =
-    (BuiltinFunctionBytecode::SetCameraRotation as usize) + 1;
+    (BuiltinFunctionBytecode::IsActionReleased as usize) + 1;
 
 impl BuiltinFunctionBytecode {
     #[inline(always)]

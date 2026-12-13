@@ -16,6 +16,9 @@ pub use struct_value::StructValue;
 use crate::bytecodes::TypeBytecode;
 use crate::values::dict_value::DictValue;
 
+/// A text shared by the values that hold it: copying a value does not copy the text.
+pub type Text = std::rc::Rc<str>;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Null,
@@ -24,7 +27,7 @@ pub enum Value {
     Float(Option<f64>),
     Boolean(Option<bool>),
     Character(Option<u32>),
-    String(Option<Box<str>>),
+    String(Option<Text>),
     Error(Box<ErrorValue>),
     Type(Box<TypeValue>),
     Reference(Box<ReferenceValue>),
@@ -56,7 +59,7 @@ impl Value {
     }
 
     #[inline]
-    pub fn string(s: impl Into<Box<str>>) -> Self {
+    pub fn string(s: impl Into<Text>) -> Self {
         Self::String(Some(s.into()))
     }
 }

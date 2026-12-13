@@ -141,9 +141,88 @@ pub enum ApicaBytecode {
     /// `ElementRef`: pops an index (or a key), then a reference to a list or a dict, and
     /// pushes a reference to the element (or the value), which must exist.
     ElementRef = 0x5A,
+
+    /// `TextTable <u16 count> <str>…`: the texts of the program, each one written once. It
+    /// is the first instruction of a bytecode that has texts.
+    TextTable = 0x5B,
+    /// `LoadText <u16 text>`: pushes a text of the table, without copying it.
+    LoadText = 0x5C,
+    /// `BuildNamedStruct <u16 name> <u16 field count> <u16 field name>…`: `BuildStruct`
+    /// whose names are texts of the table.
+    BuildNamedStruct = 0x5D,
+
+    // Instructions that do the work of several others. Their operands are either on the
+    // stack or written in the instruction (see `OperandKind`).
+    /// `Operation <u8 operator> <u8 operands> <left> <right>`: pushes the result of a
+    /// binary operator (`Add`, `LessThan`, `IndexAccess`…), named by its opcode. The low
+    /// half of `operands` is the kind of the left one, the high half the kind of the right
+    /// one. The variables are read in place: the collection of an `IndexAccess` is not copied.
+    Operation = 0x5E,
+    /// `JumpOnOperation <u8 operator> <bool expected> <u8 operands> <left> <right>
+    /// <u32 distance>`: jumps forward when the result of the operator is `expected`.
+    JumpOnOperation = 0x5F,
+    /// `UpdateVariable <u8 operator> <bool is global> <u16 slot> <u8 operand> <right>`:
+    /// `variable = variable operator right`, leaving nothing on the stack.
+    UpdateVariable = 0x60,
+    /// `ElementGet`: pops an index (or a key), then a reference to a collection, and pushes
+    /// the element. `IndexAccess` without copying the collection.
+    ElementGet = 0x61,
+    /// `BuiltinMethodCallThrough <u32 method> <u8 argument count>`: pops the arguments (the
+    /// first deepest) then a reference to the receiver, which the method does not modify,
+    /// and pushes its result. `BuiltinMethodCallWithArguments` without copying the receiver.
+    BuiltinMethodCallThrough = 0x62,
 }
 
-pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::ElementRef as usize) + 1;
+/// Where an operand of `Operation`, `JumpOnOperation` or `UpdateVariable` comes from.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OperandKind {
+    /// Popped from the stack (the right operand first).
+    Stack = 0,
+    /// `<u16 slot>`: a local variable.
+    Local = 1,
+    /// `<u16 slot>`: a global variable.
+    Global = 2,
+    /// `<u16>`: a `uint`.
+    SmallUint = 3,
+    /// `<u64>`: a `uint`.
+    Uint = 4,
+    /// `<u64>`: an `int`.
+    Int = 5,
+    /// `<u64>`: the bits of a `float`.
+    Float = 6,
+    /// `<u16>`: a text of the table.
+    Text = 7,
+}
+
+impl OperandKind {
+    #[inline(always)]
+    pub const fn from_u8(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::Stack),
+            1 => Some(Self::Local),
+            2 => Some(Self::Global),
+            3 => Some(Self::SmallUint),
+            4 => Some(Self::Uint),
+            5 => Some(Self::Int),
+            6 => Some(Self::Float),
+            7 => Some(Self::Text),
+            _ => None,
+        }
+    }
+
+    /// Bytes that follow in the instruction.
+    #[inline(always)]
+    pub const fn size(self) -> usize {
+        match self {
+            Self::Stack => 0,
+            Self::Local | Self::Global | Self::SmallUint | Self::Text => 2,
+            Self::Uint | Self::Int | Self::Float => 8,
+        }
+    }
+}
+
+pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::BuiltinMethodCallThrough as usize) + 1;
 
 /// Values below `APICA_BYTECODE_COUNT` that name no opcode (former `LogicalAnd` and
 /// `LogicalOr`).

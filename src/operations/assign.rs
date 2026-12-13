@@ -1,5 +1,5 @@
 use crate::results::{Element, OperationResult, Signal};
-use crate::values::{ErrorValue, FunctionValue, ListValue, ReferenceValue, StructValue, TypeValue, Value};
+use crate::values::{ErrorValue, FunctionValue, ListValue, ReferenceValue, StructValue, Text, TypeValue, Value};
 use crate::values::dict_value::DictValue;
 
 const OPERATOR_NAME: &str = "=";
@@ -103,7 +103,7 @@ fn assign_character(left: &mut Option<u32>, right: &Value) -> Option<Element> {
     Some(Element::init(Value::Character(*left)))
 }
 
-fn assign_string(left: &mut Option<Box<str>>, right: &Value) -> Option<Element> {
+fn assign_string(left: &mut Option<Text>, right: &Value) -> Option<Element> {
     match right {
         Value::Null => *left = None,
         Value::String(value) => *left = value.clone(),

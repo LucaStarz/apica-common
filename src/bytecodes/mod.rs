@@ -7,7 +7,7 @@ pub mod r#type;
 pub mod format;
 pub mod debug;
 
-pub use apica::{APICA_BYTECODE_COUNT, ApicaBytecode, RESERVED_APICA_BYTECODES};
+pub use apica::{APICA_BYTECODE_COUNT, ApicaBytecode, OperandKind, RESERVED_APICA_BYTECODES};
 pub use builtin_function::{BUILTIN_FUNCTION_BYTECODE_COUNT, BuiltinFunctionBytecode};
 pub use builtin_method::{BUILTIN_METHOD_BYTECODE_COUNT, BuiltinMethodBytecode};
 pub use entrypoint::{ENTRYPOINT_BYTECODE_COUNT, EntrypointBytecode};
@@ -20,7 +20,7 @@ mod tests {
 
     #[test]
     fn bytecode_counts_and_roundtrips() {
-        assert_eq!(APICA_BYTECODE_COUNT, 0x5B);
+        assert_eq!(APICA_BYTECODE_COUNT, 0x63);
         assert_eq!(ApicaBytecode::from_u8(0x4C), Some(ApicaBytecode::BuildDict));
         assert_eq!(ApicaBytecode::from_u8(0x4D), Some(ApicaBytecode::BuildError));
         assert_eq!(ApicaBytecode::from_u8(0x50), Some(ApicaBytecode::CallValue));
@@ -32,7 +32,13 @@ mod tests {
         assert_eq!(ApicaBytecode::from_u8(0x58), Some(ApicaBytecode::NextElement));
         assert_eq!(ApicaBytecode::from_u8(0x59), Some(ApicaBytecode::JumpIfNotNull));
         assert_eq!(ApicaBytecode::from_u8(0x5A), Some(ApicaBytecode::ElementRef));
-        assert_eq!(ApicaBytecode::from_u8(0x5B), None);
+        assert_eq!(ApicaBytecode::from_u8(0x5B), Some(ApicaBytecode::TextTable));
+        assert_eq!(ApicaBytecode::from_u8(0x62), Some(ApicaBytecode::BuiltinMethodCallThrough));
+        assert_eq!(ApicaBytecode::from_u8(0x63), None);
+        for raw in 0..8 {
+            assert_eq!(OperandKind::from_u8(raw).map(|kind| kind as u8), Some(raw));
+        }
+        assert_eq!(OperandKind::from_u8(8), None);
 
         // `from_u32` transmutes: every value below the count must be a declared builtin.
         let count = BUILTIN_FUNCTION_BYTECODE_COUNT as u32;
@@ -79,15 +85,17 @@ mod tests {
         assert_eq!(BuiltinFunctionBytecode::from_u32(0xE0), Some(BuiltinFunctionBytecode::GetMusicLength));
         assert_eq!(BuiltinFunctionBytecode::from_u32(0xE1), Some(BuiltinFunctionBytecode::MoveRectInTilemap));
         assert_eq!(BuiltinFunctionBytecode::from_u32(0xE6), Some(BuiltinFunctionBytecode::SetCameraRotation));
-        assert_eq!(BuiltinFunctionBytecode::from_u32(0xE7), None);
-        assert_eq!(BUILTIN_FUNCTION_BYTECODE_COUNT, 0xE7);
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xE7), Some(BuiltinFunctionBytecode::After));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xF6), Some(BuiltinFunctionBytecode::IsActionReleased));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xF7), None);
+        assert_eq!(BUILTIN_FUNCTION_BYTECODE_COUNT, 0xF7);
 
         let count = BUILTIN_METHOD_BYTECODE_COUNT as u32;
         for raw in 0..count {
             let method = BuiltinMethodBytecode::from_u32(raw);
             assert_eq!(method.map(|m| m as u32), Some(raw), "method {raw:#x}");
         }
-        assert_eq!(BUILTIN_METHOD_BYTECODE_COUNT, 0x41);
+        assert_eq!(BUILTIN_METHOD_BYTECODE_COUNT, 0x45);
         assert_eq!(BuiltinMethodBytecode::from_u32(0x1E), Some(BuiltinMethodBytecode::Shuffle));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x20), Some(BuiltinMethodBytecode::Deserialize));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x21), Some(BuiltinMethodBytecode::Join));
@@ -95,7 +103,8 @@ mod tests {
         assert_eq!(BuiltinMethodBytecode::from_u32(0x3A), Some(BuiltinMethodBytecode::ToFloat));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x3B), Some(BuiltinMethodBytecode::Map));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x40), Some(BuiltinMethodBytecode::SortBy));
-        assert_eq!(BuiltinMethodBytecode::from_u32(0x41), None);
+        assert_eq!(BuiltinMethodBytecode::from_u32(0x44), Some(BuiltinMethodBytecode::Distinct));
+        assert_eq!(BuiltinMethodBytecode::from_u32(0x45), None);
         assert!(BuiltinMethodBytecode::SortBy.modifies_receiver() && !BuiltinMethodBytecode::Map.modifies_receiver());
         assert!(BuiltinMethodBytecode::All.takes_function() && !BuiltinMethodBytecode::Sort.takes_function());
         assert!(BuiltinMethodBytecode::Sort.modifies_receiver());

@@ -9,4 +9,6 @@ pub mod gamepad;
 pub mod text_align;
 pub mod blend_mode;
 pub mod move_result;
+pub mod easing;
+pub mod particles;
 pub mod shader_params;

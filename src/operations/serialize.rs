@@ -508,13 +508,13 @@ impl Reader<'_> {
         while self.peek().is_some_and(|c| c != '>') {
             self.bump();
         }
-        let name: Box<str> = self.text[start..self.pos].trim().into();
+        let name: crate::values::Text = self.text[start..self.pos].trim().into();
         if name.is_empty() {
             return Err(self.error("missing structure name"));
         }
         self.expect('>')?;
         self.expect('{')?;
-        let mut fields: Vec<(Box<str>, Value)> = Vec::new();
+        let mut fields: Vec<(crate::values::Text, Value)> = Vec::new();
         if !self.eat('}') {
             loop {
                 let field = self.word().to_string();

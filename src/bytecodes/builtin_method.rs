@@ -88,9 +88,14 @@ pub enum BuiltinMethodBytecode {
     Any = 0x3E,
     All = 0x3F,
     SortBy = 0x40,
+    Reduce = 0x41,
+    Zip = 0x42,
+    GroupBy = 0x43,
+
+    Distinct = 0x44,
 }
 
-pub const BUILTIN_METHOD_BYTECODE_COUNT: usize = (BuiltinMethodBytecode::SortBy as usize) + 1;
+pub const BUILTIN_METHOD_BYTECODE_COUNT: usize = (BuiltinMethodBytecode::Distinct as usize) + 1;
 
 impl BuiltinMethodBytecode {
     /// Whether the method modifies its receiver: it is called on a place (a variable,
@@ -119,7 +124,18 @@ impl BuiltinMethodBytecode {
     /// virtual machine runs these calls itself, as ordinary calls.
     #[inline]
     pub const fn takes_function(self) -> bool {
-        matches!(self, Self::Map | Self::Filter | Self::Find | Self::Any | Self::All | Self::SortBy)
+        matches!(
+            self,
+            Self::Map
+                | Self::Filter
+                | Self::Find
+                | Self::Any
+                | Self::All
+                | Self::SortBy
+                | Self::Reduce
+                | Self::Zip
+                | Self::GroupBy
+        )
     }
 
     /// Whether the method can also be read as a property, without parentheses
@@ -133,33 +149,33 @@ impl BuiltinMethodBytecode {
     pub const fn source_name(self) -> &'static str {
         match self {
             Self::Length => "length",
-            Self::IsEmpty => "is_empty",
-            Self::BinaryRepresentation => "bin_repr",
-            Self::OctalRepresentation => "oct_repr",
-            Self::HexadecimalRepresentation => "hex_repr",
+            Self::IsEmpty => "isEmpty",
+            Self::BinaryRepresentation => "binRepr",
+            Self::OctalRepresentation => "octRepr",
+            Self::HexadecimalRepresentation => "hexRepr",
             Self::Name => "name",
             Self::Details => "details",
-            Self::StackTrace => "stack_trace",
+            Self::StackTrace => "stackTrace",
             Self::Push => "push",
             Self::Pop => "pop",
             Self::Insert => "insert",
-            Self::RemoveAt => "remove_at",
+            Self::RemoveAt => "removeAt",
             Self::Remove => "remove",
             Self::Clear => "clear",
             Self::Contains => "contains",
-            Self::StartsWith => "starts_with",
-            Self::EndsWith => "ends_with",
-            Self::ToUpper => "to_upper",
-            Self::ToLower => "to_lower",
+            Self::StartsWith => "startsWith",
+            Self::EndsWith => "endsWith",
+            Self::ToUpper => "toUpper",
+            Self::ToLower => "toLower",
             Self::Trim => "trim",
             Self::Split => "split",
             Self::Replace => "replace",
             Self::Substring => "substring",
-            Self::IndexOf => "index_of",
-            Self::RandomChoice => "random_choice",
+            Self::IndexOf => "indexOf",
+            Self::RandomChoice => "randomChoice",
             Self::Keys => "keys",
             Self::Values => "values",
-            Self::HasKey => "has_key",
+            Self::HasKey => "hasKey",
             Self::Reverse => "reverse",
             Self::Sort => "sort",
             Self::Shuffle => "shuffle",
@@ -167,17 +183,17 @@ impl BuiltinMethodBytecode {
             Self::Deserialize => "deserialize",
             Self::Join => "join",
             Self::Repeat => "repeat",
-            Self::PadLeft => "pad_left",
-            Self::PadRight => "pad_right",
-            Self::CharAt => "char_at",
+            Self::PadLeft => "padLeft",
+            Self::PadRight => "padRight",
+            Self::CharAt => "charAt",
             Self::Chars => "chars",
             Self::Count => "count",
-            Self::LastIndexOf => "last_index_of",
-            Self::IsDigit => "is_digit",
-            Self::IsAlpha => "is_alpha",
-            Self::IsWhitespace => "is_whitespace",
-            Self::TrimStart => "trim_start",
-            Self::TrimEnd => "trim_end",
+            Self::LastIndexOf => "lastIndexOf",
+            Self::IsDigit => "isDigit",
+            Self::IsAlpha => "isAlpha",
+            Self::IsWhitespace => "isWhitespace",
+            Self::TrimStart => "trimStart",
+            Self::TrimEnd => "trimEnd",
             Self::Slice => "slice",
             Self::First => "first",
             Self::Last => "last",
@@ -188,15 +204,19 @@ impl BuiltinMethodBytecode {
             Self::Extend => "extend",
             Self::Fill => "fill",
             Self::Merge => "merge",
-            Self::ToInt => "to_int",
-            Self::ToUint => "to_uint",
-            Self::ToFloat => "to_float",
+            Self::ToInt => "toInt",
+            Self::ToUint => "toUint",
+            Self::ToFloat => "toFloat",
             Self::Map => "map",
             Self::Filter => "filter",
             Self::Find => "find",
             Self::Any => "any",
             Self::All => "all",
-            Self::SortBy => "sort_by",
+            Self::SortBy => "sortBy",
+            Self::Reduce => "reduce",
+            Self::Zip => "zip",
+            Self::GroupBy => "groupBy",
+            Self::Distinct => "distinct",
         }
     }
 

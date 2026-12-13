@@ -13,8 +13,8 @@ It has no external dependencies.
 | `bytecodes`  | Opcodes, builtin functions and methods, entrypoints, specification fields, types, format limits, debug information |
 | `values`     | The `Value` enum (with typed nulls) and `TypeValue` (with the compile-time `HandleType`), `ListValue`, `DictValue`, `ErrorValue`, `ReferenceValue`, `StructValue` |
 | `results`    | `Element` (value + modifiers), `Signal` (errors and control flow), `OperationResult`           |
-| `operations` | Arithmetic, bitwise, comparison, logical, assignment, indexing, conversion, `repr`, `serialize` / `deserialize` |
-| `constants`  | Error names, file extensions and default paths, keyboard keys, hour formats, mouse buttons, gamepad buttons and axes, file modes |
+| `operations` | Arithmetic, bitwise, comparison, logical, assignment, indexing, conversion, `repr`, `serialize` / `deserialize`, and the builtin functions and methods that depend on their arguments only (also run by the compiler on constants) |
+| `constants`  | Error names, file extensions and default paths, keyboard keys, hour formats, mouse buttons, gamepad buttons and axes, file modes, easings, attributes of the particles |
 | `utils`      | Truthiness (`boolean_state`) and UTF-8 helpers                                                |
 
 ## Usage

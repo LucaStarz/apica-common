@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0]
+
+### Added
+
+- `ApicaBytecode::TextTable` (`0x5B`), `LoadText` (`0x5C`) and `BuildNamedStruct` (`0x5D`): the
+  texts of a program, each one written once.
+- `ApicaBytecode::Operation` (`0x5E`), `JumpOnOperation` (`0x5F`), `UpdateVariable` (`0x60`),
+  `ElementGet` (`0x61`) and `BuiltinMethodCallThrough` (`0x62`), which do the work of several
+  instructions, and `OperandKind`, where their operands come from.
+- Builtin function bytecodes `0xE7` to `0xF6`: `After`, `Every`, `Tween`, `CancelTimer`,
+  `IsTimerActive`, `ParticleConfig`, `EmitParticles`, `DrawParticles`, `ClearParticles`,
+  `GetParticleCount`, `FindPath`, `BindAction`, `IsActionPressed`, `IsActionJustPressed`,
+  `IsActionJustReleased` and `IsActionReleased`.
+- Builtin method bytecodes `0x41` to `0x44`: `Reduce`, `Zip`, `GroupBy` and `Distinct`.
+- `constants::easing` (`APICA::Easing`) and `constants::particles` (`APICA::ParticleConfig`).
+- `operations::functions` and `operations::read_methods`: the builtin functions and methods that
+  depend on their arguments only, shared by the compiler and the runtime.
+- `operations::binary` and `operations::numbers`: an operator chosen by its opcode, with a fast
+  path for the numbers.
+
+### Changed
+
+- `BYTECODE_VERSION` is 5.
+- **Breaking**: the texts of `Value`, `StructValue` and `TypeValue` are shared (`Rc<str>`):
+  copying one no longer copies its characters.
+- `BuiltinMethodBytecode::source_name` and the error messages name the builtin methods in
+  camelCase (`toUpper`, `isEmpty`, `removeAt`…). The bytecodes do not change.
+
 ## [0.12.0]
 
 ### Added
@@ -378,7 +406,8 @@ per-type value files (`int.rs`, `float.rs`, `string.rs`, …) are replaced by a 
 - `bytecodes::types` (replaced by `bytecodes::type` / `TypeBytecode`).
 - The previous `ci-cd.yml` workflow (replaced by `release.yml`).
 
-[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.13.0
 [0.12.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.12.0
 [0.11.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.11.0
 [0.10.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.10.0

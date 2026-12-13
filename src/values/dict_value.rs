@@ -9,7 +9,7 @@ pub enum DictKey {
     UnsignedInteger(u64),
     Boolean(bool),
     Character(u32),
-    String(Box<str>),
+    String(crate::values::Text),
 }
 
 impl DictKey {

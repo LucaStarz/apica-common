@@ -1,13 +1,13 @@
-use crate::values::Value;
+use crate::values::{Text, Value};
 
 /// An instance of a user structure. Its fields keep their declaration order; the
 /// compiler designates them by index.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StructValue {
     /// Internal name of the structure (`Vector2`, `src/maths::Vector2`).
-    pub name: Box<str>,
+    pub name: Text,
     /// `(name, value)` of each field; `None` for a null instance.
-    pub fields: Option<Vec<(Box<str>, Value)>>,
+    pub fields: Option<Vec<(Text, Value)>>,
 }
 
 impl StructValue {

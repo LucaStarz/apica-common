@@ -27,8 +27,14 @@ pub mod right_increment;
 pub mod left_decrement;
 pub mod right_decrement;
 pub mod index;
+pub mod functions;
 pub mod methods;
+pub mod numbers;
+pub mod read_methods;
 pub mod serialize;
+
+use crate::bytecodes::ApicaBytecode;
+use crate::results::{Element, OperationResult};
 
 pub use assign::assign;
 pub use convert::convert;
@@ -60,7 +66,6 @@ pub use right_decrement::right_decrement;
 pub use index::{element_step, index, index_assign};
 pub use serialize::{deserialize, serialize};
 
-use crate::results::{Element, OperationResult};
 use crate::values::Value;
 
 #[inline]
@@ -69,6 +74,33 @@ pub fn negate(operand: &Element) -> OperationResult {
     subtract(&zero, operand)
 }
 
+
+/// Runs the binary operator named by its opcode (`Add`, `LessThan`, `IndexAccess`…); `None`
+/// when `operator` is not one of those that `ApicaBytecode::Operation` runs.
+#[inline]
+pub fn binary(operator: ApicaBytecode, left: &Element, right: &Element) -> Option<OperationResult> {
+    use ApicaBytecode as A;
+    Some(match operator {
+        A::Add => add(left, right),
+        A::Subtract => subtract(left, right),
+        A::Multiply => multiply(left, right),
+        A::Divide => divide(left, right),
+        A::Modulo => modulo(left, right),
+        A::LeftShift => left_shift(left, right),
+        A::RightShift => right_shift(left, right),
+        A::BitwiseAnd => bitwise_and(left, right),
+        A::BitwiseOr => bitwise_or(left, right),
+        A::BitwiseXor => bitwise_xor(left, right),
+        A::Equals => equals(left, right),
+        A::NotEquals => not_equals(left, right),
+        A::LessThan => less_than(left, right),
+        A::LessOrEquals => less_or_equals(left, right),
+        A::GreaterThan => greater_than(left, right),
+        A::GreaterOrEquals => greater_or_equals(left, right),
+        A::IndexAccess => index(left, right),
+        _ => return None,
+    })
+}
 
 #[cfg(test)]
 mod tests {

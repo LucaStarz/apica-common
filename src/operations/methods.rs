@@ -1,6 +1,6 @@
-//! Builtin methods that modify their receiver: `push`, `pop`, `insert`, `remove_at`,
+//! Builtin methods that modify their receiver: `push`, `pop`, `insert`, `removeAt`,
 //! `remove` and `clear` on lists, strings and dictionaries, `reverse`, `sort`,
-//! `shuffle`, `sort_by`, `extend` and `fill` on lists, `merge` on dictionaries.
+//! `shuffle`, `sortBy`, `extend` and `fill` on lists, `merge` on dictionaries.
 
 use std::cmp::Ordering;
 
@@ -52,7 +52,7 @@ pub fn call_on_place(target: &mut Value, method: BuiltinMethodBytecode, args: &[
         }
         (Value::List(list), M::Sort) => {
             let items = items(&mut list.items, name)?;
-            // Checked first: `sort_by` needs a total order.
+            // Checked first: `sortBy` needs a total order.
             for pair in items.windows(2) {
                 compare_values(&pair[0], &pair[1])?;
             }
@@ -92,7 +92,7 @@ pub fn call_on_place(target: &mut Value, method: BuiltinMethodBytecode, args: &[
         (Value::List(_), M::SortBy) => {
             return Err(Signal::error(
                 errors::METHOD_ERROR,
-                "Method `sort_by` needs the virtual machine to call its function",
+                "Method `sortBy` needs the virtual machine to call its function",
             ));
         }
 
@@ -193,11 +193,11 @@ pub fn shuffle(target: &mut Value, mut below: impl FnMut(u64) -> u64) -> Operati
 pub fn sort_by_keys(target: &mut Value, keys: Vec<Value>) -> OperationResult {
     match target {
         Value::List(list) => {
-            let items = items(&mut list.items, "sort_by")?;
+            let items = items(&mut list.items, "sortBy")?;
             if items.len() != keys.len() {
                 return Err(Signal::error(
                     errors::METHOD_ERROR,
-                    "The function given to `sort_by` changed the length of the list",
+                    "The function given to `sortBy` changed the length of the list",
                 ));
             }
             for pair in keys.windows(2) {
@@ -211,8 +211,8 @@ pub fn sort_by_keys(target: &mut Value, keys: Vec<Value>) -> OperationResult {
             *items = keyed.into_iter().map(|(_, item)| item).collect();
             Ok(Element::init(Value::Null))
         }
-        Value::Null => Err(Signal::null_method_error("sort_by")),
-        _ => Err(Signal::error(errors::METHOD_ERROR, "Method `sort_by` is only available on list")),
+        Value::Null => Err(Signal::null_method_error("sortBy")),
+        _ => Err(Signal::error(errors::METHOD_ERROR, "Method `sortBy` is only available on list")),
     }
 }
 
@@ -255,7 +255,8 @@ pub const fn receivers(method: BuiltinMethodBytecode) -> &'static str {
         M::Push | M::Pop | M::Clear => "list, string or dict",
         M::Insert | M::RemoveAt | M::Reverse | M::Sort | M::Shuffle | M::RandomChoice | M::Join
         | M::Slice | M::First | M::Last | M::Min | M::Max | M::Extend | M::Fill
-        | M::Map | M::Filter | M::Find | M::Any | M::All | M::SortBy => "list",
+        | M::Map | M::Filter | M::Find | M::Any | M::All | M::SortBy
+        | M::Reduce | M::Zip | M::GroupBy | M::Distinct => "list",
         M::Sum => "list of numbers",
         M::Remove | M::Keys | M::Values | M::HasKey | M::Get | M::Merge => "dict",
         M::Contains | M::IndexOf | M::LastIndexOf | M::Count => "string or list",

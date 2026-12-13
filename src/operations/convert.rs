@@ -540,7 +540,7 @@ fn convert_reference(left: &ReferenceValue, target: &TypeValue, auto: bool) -> O
             if auto {
                 return None;
             }
-            Value::String(left.index.map(|idx| format!("@{idx}").into_boxed_str()))
+            Value::String(left.index.map(|idx| format!("@{idx}").into()))
         }
         TypeBytecode::Type => {
             if auto {
@@ -741,7 +741,7 @@ fn convert_function(left: &FunctionValue, target: &TypeValue, auto: bool) -> Opt
             }
             Value::String(
                 left.address
-                    .map(|address| format!("{}@{address}", left.r#type).into_boxed_str()),
+                    .map(|address| format!("{}@{address}", left.r#type).into()),
             )
         }
         TypeBytecode::Type => {
@@ -771,7 +771,7 @@ fn convert_struct(left: &StructValue, target: &TypeValue, auto: bool) -> Option<
             Value::Struct(Box::new(left.clone()))
         }
         TypeBytecode::Bool if !auto => Value::Boolean(Some(left.fields.is_some())),
-        TypeBytecode::String if !auto => Value::String(repr_struct(left).map(String::into_boxed_str)),
+        TypeBytecode::String if !auto => Value::String(repr_struct(left).map(Into::into)),
         TypeBytecode::Type if !auto => {
             Value::Type(Box::new(TypeValue::structure(left.name.clone(), target.is_nullable)))
         }

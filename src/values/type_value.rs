@@ -1,5 +1,6 @@
 use std::fmt;
 use crate::bytecodes::TypeBytecode;
+use crate::values::Text;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypeValue {
@@ -9,23 +10,24 @@ pub struct TypeValue {
     /// Compile time only: name of the enumeration an `UnsignedInt` belongs to
     /// (`enum<Color>`). An enumeration value is a plain `uint` at runtime, so this name
     /// is never written to bytecode and is always `None` in the VM.
-    pub enum_name: Option<Box<str>>,
+    pub enum_name: Option<Text>,
     /// Name of the structure of a `Struct` type (`struct<Vector2>`). Unlike `enum_name`
     /// it is written to bytecode: structures exist at runtime.
-    pub struct_name: Option<Box<str>>,
+    pub struct_name: Option<Text>,
     /// Compile time only: the resource a `UnsignedInt` designates (`builtin<font>`…).
     /// Like `enum_name`, a handle is a plain `uint` at runtime, so this is never
     /// written to bytecode and is always `None` in the VM.
     pub handle: Option<HandleType>,
 }
 
-/// A value of the system carried by a `uint`: the resources `builtin<spritesheet>`,
-/// `builtin<font>`, `builtin<shader>`, `builtin<sound>`, `builtin<file>` and
-/// `builtin<canvas>` (identifiers given to an application) and `builtin<color>` (an `0xAARRGGBB` colour). Each one only
-/// collects its own values, so a font cannot be passed where a sound is expected.
 /// `builtin<font>`: the written form of a [`HandleType`].
 pub const BUILTIN_TYPE_NAME: &str = "builtin";
 
+/// A value of the system carried by a `uint`: the resources `builtin<spritesheet>`,
+/// `builtin<font>`, `builtin<shader>`, `builtin<sound>`, `builtin<file>`,
+/// `builtin<canvas>` and `builtin<timer>` (identifiers given to an application) and
+/// `builtin<color>` (an `0xAARRGGBB` colour). Each one only collects its own values, so a
+/// font cannot be passed where a sound is expected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HandleType {
     Spritesheet,
@@ -35,11 +37,20 @@ pub enum HandleType {
     File,
     Color,
     Canvas,
+    Timer,
 }
 
 impl HandleType {
-    pub const ALL: [Self; 7] =
-        [Self::Spritesheet, Self::Font, Self::Shader, Self::Sound, Self::File, Self::Color, Self::Canvas];
+    pub const ALL: [Self; 8] = [
+        Self::Spritesheet,
+        Self::Font,
+        Self::Shader,
+        Self::Sound,
+        Self::File,
+        Self::Color,
+        Self::Canvas,
+        Self::Timer,
+    ];
 
     /// Name of the resource inside `builtin<…>`.
     #[inline]
@@ -52,6 +63,7 @@ impl HandleType {
             Self::File => "file",
             Self::Color => "color",
             Self::Canvas => "canvas",
+            Self::Timer => "timer",
         }
     }
 
@@ -76,7 +88,7 @@ impl TypeValue {
 
     /// `struct<name>`: an instance of the structure `name`.
     #[inline]
-    pub fn structure(name: impl Into<Box<str>>, is_nullable: bool) -> Self {
+    pub fn structure(name: impl Into<Text>, is_nullable: bool) -> Self {
         Self {
             kind: TypeBytecode::Struct,
             is_nullable,
@@ -89,7 +101,7 @@ impl TypeValue {
 
     /// `enum<name>`: a `uint` that only collects values of the enumeration `name`.
     #[inline]
-    pub fn enumeration(name: impl Into<Box<str>>, is_nullable: bool) -> Self {
+    pub fn enumeration(name: impl Into<Text>, is_nullable: bool) -> Self {
         Self {
             kind: TypeBytecode::UnsignedInt,
             is_nullable,
