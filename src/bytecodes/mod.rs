@@ -66,21 +66,31 @@ mod tests {
         assert_eq!(BuiltinFunctionBytecode::from_u32(0x96), Some(BuiltinFunctionBytecode::GetCharPressed));
         assert_eq!(BuiltinFunctionBytecode::from_u32(0xB4), Some(BuiltinFunctionBytecode::CreateCanvas));
         assert_eq!(BuiltinFunctionBytecode::from_u32(0xC0), Some(BuiltinFunctionBytecode::GetActualTimestamp));
-        assert_eq!(BuiltinFunctionBytecode::from_u32(0xC1), None);
-        assert_eq!(BUILTIN_FUNCTION_BYTECODE_COUNT, 0xC1);
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xC1), Some(BuiltinFunctionBytecode::DisplayTextAlignedAt));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xCA), Some(BuiltinFunctionBytecode::CheckLinesCollision));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xD4), Some(BuiltinFunctionBytecode::GetFileSize));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xD5), Some(BuiltinFunctionBytecode::SetShaderFloat));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xDD), Some(BuiltinFunctionBytecode::MoveRect));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xE0), Some(BuiltinFunctionBytecode::GetMusicLength));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xE1), None);
+        assert_eq!(BUILTIN_FUNCTION_BYTECODE_COUNT, 0xE1);
 
         let count = BUILTIN_METHOD_BYTECODE_COUNT as u32;
         for raw in 0..count {
             let method = BuiltinMethodBytecode::from_u32(raw);
             assert_eq!(method.map(|m| m as u32), Some(raw), "method {raw:#x}");
         }
-        assert_eq!(BUILTIN_METHOD_BYTECODE_COUNT, 0x3B);
+        assert_eq!(BUILTIN_METHOD_BYTECODE_COUNT, 0x41);
         assert_eq!(BuiltinMethodBytecode::from_u32(0x1E), Some(BuiltinMethodBytecode::Shuffle));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x20), Some(BuiltinMethodBytecode::Deserialize));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x21), Some(BuiltinMethodBytecode::Join));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x37), Some(BuiltinMethodBytecode::Merge));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x3A), Some(BuiltinMethodBytecode::ToFloat));
-        assert_eq!(BuiltinMethodBytecode::from_u32(0x3B), None);
+        assert_eq!(BuiltinMethodBytecode::from_u32(0x3B), Some(BuiltinMethodBytecode::Map));
+        assert_eq!(BuiltinMethodBytecode::from_u32(0x40), Some(BuiltinMethodBytecode::SortBy));
+        assert_eq!(BuiltinMethodBytecode::from_u32(0x41), None);
+        assert!(BuiltinMethodBytecode::SortBy.modifies_receiver() && !BuiltinMethodBytecode::Map.modifies_receiver());
+        assert!(BuiltinMethodBytecode::All.takes_function() && !BuiltinMethodBytecode::Sort.takes_function());
         assert!(BuiltinMethodBytecode::Sort.modifies_receiver());
         assert!(BuiltinMethodBytecode::Extend.modifies_receiver() && !BuiltinMethodBytecode::Slice.modifies_receiver());
         assert!(!BuiltinMethodBytecode::Split.modifies_receiver());

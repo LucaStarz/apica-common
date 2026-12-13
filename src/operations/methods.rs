@@ -1,6 +1,6 @@
 //! Builtin methods that modify their receiver: `push`, `pop`, `insert`, `remove_at`,
 //! `remove` and `clear` on lists, strings and dictionaries, `reverse`, `sort`,
-//! `shuffle`, `extend` and `fill` on lists, `merge` on dictionaries.
+//! `shuffle`, `sort_by`, `extend` and `fill` on lists, `merge` on dictionaries.
 
 use std::cmp::Ordering;
 
@@ -87,6 +87,12 @@ pub fn call_on_place(target: &mut Value, method: BuiltinMethodBytecode, args: &[
             return Err(Signal::error(
                 errors::METHOD_ERROR,
                 "Method `shuffle` needs the random generator of the system",
+            ));
+        }
+        (Value::List(_), M::SortBy) => {
+            return Err(Signal::error(
+                errors::METHOD_ERROR,
+                "Method `sort_by` needs the virtual machine to call its function",
             ));
         }
 
@@ -182,6 +188,34 @@ pub fn shuffle(target: &mut Value, mut below: impl FnMut(u64) -> u64) -> Operati
     }
 }
 
+/// Sorts the list `target` in place by `keys`, the key of each of its elements in order.
+/// Elements with equal keys keep their order.
+pub fn sort_by_keys(target: &mut Value, keys: Vec<Value>) -> OperationResult {
+    match target {
+        Value::List(list) => {
+            let items = items(&mut list.items, "sort_by")?;
+            if items.len() != keys.len() {
+                return Err(Signal::error(
+                    errors::METHOD_ERROR,
+                    "The function given to `sort_by` changed the length of the list",
+                ));
+            }
+            for pair in keys.windows(2) {
+                compare_values(&pair[0], &pair[1])?;
+            }
+            if let Some(first) = keys.first() {
+                compare_values(first, first)?;
+            }
+            let mut keyed: Vec<(Value, Value)> = keys.into_iter().zip(std::mem::take(items)).collect();
+            keyed.sort_by(|(a, _), (b, _)| compare_values(a, b).unwrap_or(Ordering::Equal));
+            *items = keyed.into_iter().map(|(_, item)| item).collect();
+            Ok(Element::init(Value::Null))
+        }
+        Value::Null => Err(Signal::null_method_error("sort_by")),
+        _ => Err(Signal::error(errors::METHOD_ERROR, "Method `sort_by` is only available on list")),
+    }
+}
+
 /// Order of two list elements for `sort`: numbers (`int`, `uint`, `float`) by value,
 /// strings by their characters, then `char` and `bool` among themselves; `null` comes
 /// first. A `TypeError` for values that do not compare (a string and a number…).
@@ -220,7 +254,8 @@ pub const fn receivers(method: BuiltinMethodBytecode) -> &'static str {
     match method {
         M::Push | M::Pop | M::Clear => "list, string or dict",
         M::Insert | M::RemoveAt | M::Reverse | M::Sort | M::Shuffle | M::RandomChoice | M::Join
-        | M::Slice | M::First | M::Last | M::Min | M::Max | M::Extend | M::Fill => "list",
+        | M::Slice | M::First | M::Last | M::Min | M::Max | M::Extend | M::Fill
+        | M::Map | M::Filter | M::Find | M::Any | M::All | M::SortBy => "list",
         M::Sum => "list of numbers",
         M::Remove | M::Keys | M::Values | M::HasKey | M::Get | M::Merge => "dict",
         M::Contains | M::IndexOf | M::LastIndexOf | M::Count => "string or list",
@@ -384,6 +419,22 @@ mod tests {
         assert_eq!(repr(&el(l.clone())), "[2, 3, 4, 1]");
         assert_eq!(error_name(call_on_place(&mut l, M::Shuffle, &[])), errors::METHOD_ERROR);
         assert_eq!(error_name(shuffle(&mut Value::Null, |_| 0)), errors::NULL_METHOD_ERROR);
+    }
+
+    #[test]
+    fn sorting_by_keys() {
+        let int = TypeValue::new(TypeBytecode::Int, false);
+        let i = |v: i64| Value::Integer(Some(v));
+        let mut l = list(vec![i(10), i(11), i(20), i(21)], int);
+        // Elements with the same key keep their order.
+        sort_by_keys(&mut l, vec![i(1), i(0), i(1), i(0)]).unwrap();
+        assert_eq!(repr(&el(l.clone())), "[11, 21, 10, 20]");
+        assert_eq!(error_name(sort_by_keys(&mut l, vec![i(1)])), errors::METHOD_ERROR);
+        let mixed = vec![i(1), Value::string("a"), i(2), i(3)];
+        assert_eq!(error_name(sort_by_keys(&mut l, mixed)), errors::TYPE_ERROR);
+        assert_eq!(repr(&el(l.clone())), "[11, 21, 10, 20]", "a failure leaves the list as it was");
+        assert_eq!(error_name(sort_by_keys(&mut Value::Null, vec![])), errors::NULL_METHOD_ERROR);
+        assert_eq!(error_name(call_on_place(&mut l, M::SortBy, &[])), errors::METHOD_ERROR);
     }
 
     #[test]

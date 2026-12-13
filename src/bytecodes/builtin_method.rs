@@ -80,9 +80,17 @@ pub enum BuiltinMethodBytecode {
     ToInt = 0x38,
     ToUint = 0x39,
     ToFloat = 0x3A,
+
+    // Lists, calling a function on each element.
+    Map = 0x3B,
+    Filter = 0x3C,
+    Find = 0x3D,
+    Any = 0x3E,
+    All = 0x3F,
+    SortBy = 0x40,
 }
 
-pub const BUILTIN_METHOD_BYTECODE_COUNT: usize = (BuiltinMethodBytecode::ToFloat as usize) + 1;
+pub const BUILTIN_METHOD_BYTECODE_COUNT: usize = (BuiltinMethodBytecode::SortBy as usize) + 1;
 
 impl BuiltinMethodBytecode {
     /// Whether the method modifies its receiver: it is called on a place (a variable,
@@ -103,7 +111,15 @@ impl BuiltinMethodBytecode {
                 | Self::Extend
                 | Self::Fill
                 | Self::Merge
+                | Self::SortBy
         )
+    }
+
+    /// Whether the method takes a function it calls on each element of a list. The
+    /// virtual machine runs these calls itself, as ordinary calls.
+    #[inline]
+    pub const fn takes_function(self) -> bool {
+        matches!(self, Self::Map | Self::Filter | Self::Find | Self::Any | Self::All | Self::SortBy)
     }
 
     /// Whether the method can also be read as a property, without parentheses
@@ -175,6 +191,12 @@ impl BuiltinMethodBytecode {
             Self::ToInt => "to_int",
             Self::ToUint => "to_uint",
             Self::ToFloat => "to_float",
+            Self::Map => "map",
+            Self::Filter => "filter",
+            Self::Find => "find",
+            Self::Any => "any",
+            Self::All => "all",
+            Self::SortBy => "sort_by",
         }
     }
 

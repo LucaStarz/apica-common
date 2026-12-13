@@ -231,10 +231,56 @@ pub enum BuiltinFunctionBytecode {
     Remap = 0xBE,
     FormatFloat = 0xBF,
     GetActualTimestamp = 0xC0,
+
+    // Text layout and clipping.
+    DisplayTextAlignedAt = 0xC1,
+    DisplayTextWrappedAt = 0xC2,
+    MeasureWrappedTextHeight = 0xC3,
+    BeginClip = 0xC4,
+    EndClip = 0xC5,
+
+    // Applications and window.
+    UninstallApp = 0xC6,
+    IsWindowFocused = 0xC7,
+    GetAppName = 0xC8,
+    GetOwnVersion = 0xC9,
+
+    // Games.
+    CheckLinesCollision = 0xCA,
+    CheckLineRectCollision = 0xCB,
+    IsPointInPolygon = 0xCC,
+    GetMouseDeltaX = 0xCD,
+    GetMouseDeltaY = 0xCE,
+    VibrateGamepad = 0xCF,
+    SetBlendMode = 0xD0,
+
+    // Files of the application.
+    RenameFile = 0xD1,
+    CopyFile = 0xD2,
+    DirectoryExists = 0xD3,
+    GetFileSize = 0xD4,
+
+    // Shader parameters and drawing.
+    SetShaderFloat = 0xD5,
+    SetShaderColor = 0xD6,
+    DrawTilemapAt = 0xD7,
+    DrawSprite2DRegionAt = 0xD8,
+    DrawGradientRectangleAt = 0xD9,
+    SaveScreenshot = 0xDA,
+
+    // Keys and moves.
+    GetLastKeyPressed = 0xDB,
+    GetKeyName = 0xDC,
+    MoveRect = 0xDD,
+
+    // Audio.
+    SetSoundPan = 0xDE,
+    FadeMusic = 0xDF,
+    GetMusicLength = 0xE0,
 }
 
 pub const BUILTIN_FUNCTION_BYTECODE_COUNT: usize =
-    (BuiltinFunctionBytecode::GetActualTimestamp as usize) + 1;
+    (BuiltinFunctionBytecode::GetMusicLength as usize) + 1;
 
 impl BuiltinFunctionBytecode {
     #[inline(always)]

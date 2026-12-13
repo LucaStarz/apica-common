@@ -16,6 +16,7 @@ pub const PERMISSION_DENIED_ERROR: &str = "PermissionDeniedError";
 pub const DEREFERENCE_ERROR: &str = "DereferenceError";
 pub const CAST_ERROR: &str = "CastError";
 pub const APP_LOAD_ERROR: &str = "AppLoadError";
+pub const APP_UNINSTALL_ERROR: &str = "AppUninstallError";
 pub const ARGUMENT_ERROR: &str = "ArgumentError";
 pub const METHOD_ERROR: &str = "MethodError";
 pub const MEMBER_ACCESS_ERROR: &str = "MemberAccessError";

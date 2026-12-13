@@ -6,3 +6,7 @@ pub mod app_info;
 pub mod mouse_buttons;
 pub mod file_mode;
 pub mod gamepad;
+pub mod text_align;
+pub mod blend_mode;
+pub mod move_result;
+pub mod shader_params;

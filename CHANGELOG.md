@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0]
+
+### Added
+
+- Builtin function bytecodes `0xC1` to `0xD4`: text layout and clipping
+  (`DisplayTextAlignedAt`, `DisplayTextWrappedAt`, `MeasureWrappedTextHeight`,
+  `BeginClip`, `EndClip`), applications and window (`UninstallApp`, `IsWindowFocused`,
+  `GetAppName`, `GetOwnVersion`), games (`CheckLinesCollision`,
+  `CheckLineRectCollision`, `IsPointInPolygon`, `GetMouseDeltaX`, `GetMouseDeltaY`,
+  `VibrateGamepad`, `SetBlendMode`) and files (`RenameFile`, `CopyFile`,
+  `DirectoryExists`, `GetFileSize`).
+- Builtin method bytecodes `0x3B` to `0x40`, which take a function: `Map`, `Filter`,
+  `Find`, `Any`, `All` and `SortBy` (`BuiltinMethodBytecode::takes_function`), and
+  `operations::methods::sort_by_keys`.
+- `constants::errors::APP_UNINSTALL_ERROR` (`AppUninstallError`).
+- Builtin function bytecodes `0xD5` to `0xE0`: drawing (`SetShaderFloat`,
+  `SetShaderColor`, `DrawTilemapAt`, `DrawSprite2DRegionAt`, `DrawGradientRectangleAt`,
+  `SaveScreenshot`), keys and moves (`GetLastKeyPressed`, `GetKeyName`, `MoveRect`) and
+  audio (`SetSoundPan`, `FadeMusic`, `GetMusicLength`).
+- `constants::move_result` (the builtin structure `APICA::MoveResult`),
+  `constants::shader_params`, and `ApicaKey::from_u64`, `letter` and `name`.
+- `constants::text_align` (`APICA::TextAlign`) and `constants::blend_mode`
+  (`APICA::BlendMode`).
+
 ## [0.10.0]
 
 ### Added
@@ -327,7 +351,9 @@ per-type value files (`int.rs`, `float.rs`, `string.rs`, …) are replaced by a 
 - `bytecodes::types` (replaced by `bytecodes::type` / `TypeBytecode`).
 - The previous `ci-cd.yml` workflow (replaced by `release.yml`).
 
-[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.11.0
+[0.10.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.10.0
 [0.9.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.9.0
 [0.8.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.8.0
 [0.7.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.7.0
