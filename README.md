@@ -10,7 +10,7 @@ It has no external dependencies.
 
 | Module       | Purpose                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------- |
-| `bytecodes`  | Opcodes, builtin functions and methods, entrypoints, specification fields, types, format limits |
+| `bytecodes`  | Opcodes, builtin functions and methods, entrypoints, specification fields, types, format limits, debug information |
 | `values`     | The `Value` enum (with typed nulls) and `TypeValue` (with the compile-time `HandleType`), `ListValue`, `DictValue`, `ErrorValue`, `ReferenceValue`, `StructValue` |
 | `results`    | `Element` (value + modifiers), `Signal` (errors and control flow), `OperationResult`           |
 | `operations` | Arithmetic, bitwise, comparison, logical, assignment, indexing, conversion, `repr`, `serialize` / `deserialize` |

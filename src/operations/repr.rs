@@ -1,6 +1,6 @@
 use crate::results::Element;
 use crate::utils::chars::character_to_utf8;
-use crate::values::{ErrorValue, ListValue, StructValue, TypeValue, Value};
+use crate::values::{ErrorValue, ListValue, ReferenceStep, StructValue, TypeValue, Value};
 use crate::values::dict_value::DictValue;
 
 #[inline]
@@ -37,8 +37,12 @@ pub fn repr_value(value: &Value) -> String {
         Value::Reference(value) => match value.index {
             Some(index) => {
                 let mut out = format!("@{index}");
-                for field in &value.path {
-                    out.push_str(&format!(".{field}"));
+                for step in &value.path {
+                    out.push_str(&match step {
+                        ReferenceStep::Field(field) => format!(".{field}"),
+                        ReferenceStep::Item(index) => format!("[{index}]"),
+                        ReferenceStep::Key(key) => format!("[{}]", repr_value(&key.to_value())),
+                    });
                 }
                 out
             }

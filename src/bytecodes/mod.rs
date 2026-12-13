@@ -5,6 +5,7 @@ pub mod entrypoint;
 pub mod specification;
 pub mod r#type;
 pub mod format;
+pub mod debug;
 
 pub use apica::{APICA_BYTECODE_COUNT, ApicaBytecode, RESERVED_APICA_BYTECODES};
 pub use builtin_function::{BUILTIN_FUNCTION_BYTECODE_COUNT, BuiltinFunctionBytecode};
@@ -19,7 +20,7 @@ mod tests {
 
     #[test]
     fn bytecode_counts_and_roundtrips() {
-        assert_eq!(APICA_BYTECODE_COUNT, 0x57);
+        assert_eq!(APICA_BYTECODE_COUNT, 0x5B);
         assert_eq!(ApicaBytecode::from_u8(0x4C), Some(ApicaBytecode::BuildDict));
         assert_eq!(ApicaBytecode::from_u8(0x4D), Some(ApicaBytecode::BuildError));
         assert_eq!(ApicaBytecode::from_u8(0x50), Some(ApicaBytecode::CallValue));
@@ -27,7 +28,11 @@ mod tests {
         assert_eq!(ApicaBytecode::from_u8(0x54), Some(ApicaBytecode::FieldSet));
         assert_eq!(ApicaBytecode::from_u8(0x55), Some(ApicaBytecode::BuiltinMethodCallOnPlace));
         assert_eq!(ApicaBytecode::from_u8(0x56), Some(ApicaBytecode::BuiltinMethodCallWithArguments));
-        assert_eq!(ApicaBytecode::from_u8(0x57), None);
+        assert_eq!(ApicaBytecode::from_u8(0x57), Some(ApicaBytecode::BuildIterator));
+        assert_eq!(ApicaBytecode::from_u8(0x58), Some(ApicaBytecode::NextElement));
+        assert_eq!(ApicaBytecode::from_u8(0x59), Some(ApicaBytecode::JumpIfNotNull));
+        assert_eq!(ApicaBytecode::from_u8(0x5A), Some(ApicaBytecode::ElementRef));
+        assert_eq!(ApicaBytecode::from_u8(0x5B), None);
 
         // `from_u32` transmutes: every value below the count must be a declared builtin.
         let count = BUILTIN_FUNCTION_BYTECODE_COUNT as u32;
@@ -72,8 +77,10 @@ mod tests {
         assert_eq!(BuiltinFunctionBytecode::from_u32(0xD5), Some(BuiltinFunctionBytecode::SetShaderFloat));
         assert_eq!(BuiltinFunctionBytecode::from_u32(0xDD), Some(BuiltinFunctionBytecode::MoveRect));
         assert_eq!(BuiltinFunctionBytecode::from_u32(0xE0), Some(BuiltinFunctionBytecode::GetMusicLength));
-        assert_eq!(BuiltinFunctionBytecode::from_u32(0xE1), None);
-        assert_eq!(BUILTIN_FUNCTION_BYTECODE_COUNT, 0xE1);
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xE1), Some(BuiltinFunctionBytecode::MoveRectInTilemap));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xE6), Some(BuiltinFunctionBytecode::SetCameraRotation));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xE7), None);
+        assert_eq!(BUILTIN_FUNCTION_BYTECODE_COUNT, 0xE7);
 
         let count = BUILTIN_METHOD_BYTECODE_COUNT as u32;
         for raw in 0..count {

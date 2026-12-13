@@ -121,9 +121,29 @@ pub enum ApicaBytecode {
     /// method, which does not modify its receiver. `BuiltinMethodCall` is the same
     /// without arguments.
     BuiltinMethodCallWithArguments = 0x56,
+
+    /// `BuildIterator <u8 values per step>`: pops a list, a dict or a string and pushes
+    /// the hidden list a `foreach` consumes, its next item last. One value per step is
+    /// the element, the key or the character; two are its index (the key of a dict) then
+    /// the element, the value or the character. A dict is visited in the order of its keys.
+    /// From a reference to a list or a dict, the elements or values are references to
+    /// those of the collection; the keys of a dict alone and the characters of a string
+    /// cannot be referenced.
+    BuildIterator = 0x57,
+    /// `NextElement <u16 slot> <bool is global> <u8 values per step> <u32 distance>`:
+    /// moves the values of the next step out of the iterator stored in a variable and
+    /// pushes them, the last one on top. Jumps forward when nothing is left.
+    NextElement = 0x58,
+
+    /// `JumpIfNotNull <u32 distance>`: jumps forward when the value on top of the stack is
+    /// not null, leaving it there; pops it otherwise. The opcode of `??`.
+    JumpIfNotNull = 0x59,
+    /// `ElementRef`: pops an index (or a key), then a reference to a list or a dict, and
+    /// pushes a reference to the element (or the value), which must exist.
+    ElementRef = 0x5A,
 }
 
-pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::BuiltinMethodCallWithArguments as usize) + 1;
+pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::ElementRef as usize) + 1;
 
 /// Values below `APICA_BYTECODE_COUNT` that name no opcode (former `LogicalAnd` and
 /// `LogicalOr`).

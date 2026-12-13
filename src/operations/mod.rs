@@ -57,7 +57,7 @@ pub use left_increment::left_increment;
 pub use right_increment::right_increment;
 pub use left_decrement::left_decrement;
 pub use right_decrement::right_decrement;
-pub use index::{index, index_assign};
+pub use index::{element_step, index, index_assign};
 pub use serialize::{deserialize, serialize};
 
 use crate::results::{Element, OperationResult};

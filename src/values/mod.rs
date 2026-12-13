@@ -8,7 +8,7 @@ pub mod struct_value;
 
 pub use error_value::ErrorValue;
 pub use list_value::ListValue;
-pub use reference_value::ReferenceValue;
+pub use reference_value::{ReferenceStep, ReferenceValue};
 pub use type_value::{BUILTIN_TYPE_NAME, HandleType, TypeValue};
 pub use function_value::FunctionValue;
 pub use struct_value::StructValue;

@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0]
+
+### Added
+
+- `ApicaBytecode::BuildIterator` (`0x57`) and `ApicaBytecode::NextElement` (`0x58`), the
+  opcodes of `foreach`.
+- `bytecodes::debug`: the debug information that can follow the code of a bytecode file (the
+  source line of the instructions and the names of the functions), which older runtimes
+  ignore.
+- `ApicaBytecode::JumpIfNotNull` (`0x59`), the opcode of `??`, and `ApicaBytecode::ElementRef`
+  (`0x5A`), a reference to an element of a list or a value of a dict.
+- `operations::element_step`.
+- `ReferenceStep`: a reference can designate an element of a list or a value of a dict.
+- Builtin function bytecodes `0xE1` to `0xE6`: `MoveRectInTilemap`, `GetAnimationFrame`,
+  `WorldToScreenX`, `WorldToScreenY`, `SetCameraBounds` and `SetCameraRotation`.
+
+### Changed
+
+- `ReferenceValue::path` is a list of `ReferenceStep`.
+
+### Fixed
+
+- `assign` gives a reference variable the whole path of the new reference: a variable
+  assigned `&instance.attribute` designated `instance`.
+
 ## [0.11.0]
 
 ### Added
@@ -351,7 +376,8 @@ per-type value files (`int.rs`, `float.rs`, `string.rs`, …) are replaced by a 
 - `bytecodes::types` (replaced by `bytecodes::type` / `TypeBytecode`).
 - The previous `ci-cd.yml` workflow (replaced by `release.yml`).
 
-[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/LucaStarz/apica-common/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.12.0
 [0.11.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.11.0
 [0.10.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.10.0
 [0.9.0]: https://github.com/LucaStarz/apica-common/releases/tag/v0.9.0

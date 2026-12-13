@@ -131,12 +131,16 @@ fn assign_type(left: &mut Box<TypeValue>, right: &Value) -> Option<Element> {
 
 fn assign_reference(left: &mut Box<ReferenceValue>, right: &Value) -> Option<Element> {
     match right {
-        Value::Null => left.index = None,
+        Value::Null => {
+            left.index = None;
+            left.path.clear();
+        }
         Value::Reference(value) => {
             if !left.r#type.can_collect(&value.r#type) {
                 return None;
             }
             left.index = value.index;
+            left.path = value.path.clone();
         }
         _ => return None,
     }

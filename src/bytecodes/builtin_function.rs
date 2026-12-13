@@ -277,10 +277,18 @@ pub enum BuiltinFunctionBytecode {
     SetSoundPan = 0xDE,
     FadeMusic = 0xDF,
     GetMusicLength = 0xE0,
+
+    // Maps, animations and camera.
+    MoveRectInTilemap = 0xE1,
+    GetAnimationFrame = 0xE2,
+    WorldToScreenX = 0xE3,
+    WorldToScreenY = 0xE4,
+    SetCameraBounds = 0xE5,
+    SetCameraRotation = 0xE6,
 }
 
 pub const BUILTIN_FUNCTION_BYTECODE_COUNT: usize =
-    (BuiltinFunctionBytecode::GetMusicLength as usize) + 1;
+    (BuiltinFunctionBytecode::SetCameraRotation as usize) + 1;
 
 impl BuiltinFunctionBytecode {
     #[inline(always)]
