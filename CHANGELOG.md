@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `assign` gives a reference variable the whole path of the new reference: a variable
   assigned `&instance.attribute` designated `instance`.
+- `convert` changes the numbers held by a list or a dict: a `list<int>` converted to
+  `list<float>` kept its integers, so dividing them gave integers.
 
 ## [0.11.0]
 

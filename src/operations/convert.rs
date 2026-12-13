@@ -557,6 +557,20 @@ fn convert_reference(left: &ReferenceValue, target: &TypeValue, auto: bool) -> O
     Some(Element::init(value))
 }
 
+/// Whether values of type `from` hold numbers of another kind than `target` asks for: a
+/// collection of them is accepted as it is, but a cast converts its elements.
+fn changes_numbers(target: &TypeValue, from: &TypeValue) -> bool {
+    let is_number = |kind| {
+        matches!(kind, TypeBytecode::Int | TypeBytecode::UnsignedInt | TypeBytecode::Float)
+    };
+    match target.kind {
+        TypeBytecode::List | TypeBytecode::Dict => {
+            target.contained.iter().zip(&from.contained).any(|(t, f)| changes_numbers(t, f))
+        }
+        kind => is_number(kind) && is_number(from.kind) && kind != from.kind,
+    }
+}
+
 fn convert_list(left: &ListValue, target: &TypeValue, auto: bool) -> Option<Element> {
     let value = match target.kind {
         TypeBytecode::Any => Value::List(Box::new(left.clone())),
@@ -573,7 +587,7 @@ fn convert_list(left: &ListValue, target: &TypeValue, auto: bool) -> Option<Elem
                 }))));
             };
 
-            if target_inner.can_collect(&left.r#type) {
+            if target_inner.can_collect(&left.r#type) && !changes_numbers(target_inner, &left.r#type) {
                 return Some(Element::init(Value::List(Box::new(left.clone()))));
             }
 
@@ -638,7 +652,11 @@ fn convert_dict(left: &DictValue, target: &TypeValue, auto: bool) -> Option<Elem
                 }))));
             };
 
-            if target_key.can_collect(&left.key_type) && target_val.can_collect(&left.value_type) {
+            if target_key.can_collect(&left.key_type)
+                && target_val.can_collect(&left.value_type)
+                && !changes_numbers(target_key, &left.key_type)
+                && !changes_numbers(target_val, &left.value_type)
+            {
                 return Some(Element::init(Value::Dict(Box::new(left.clone()))));
             }
 

@@ -106,6 +106,26 @@ mod tests {
     }
 
     #[test]
+    fn convert_changes_the_numbers_of_a_collection() {
+        let int = TypeValue::new(TypeBytecode::Int, false);
+        let float = TypeValue::new(TypeBytecode::Float, false);
+        let list = |r#type: &TypeValue, items| {
+            Value::List(Box::new(ListValue { items: Some(items), r#type: r#type.clone() }))
+        };
+        let list_of = |r#type: &TypeValue| TypeValue::with_contained(TypeBytecode::List, false, vec![r#type.clone()]);
+
+        let ints = list(&int, vec![Value::Integer(Some(3))]);
+        let floats = list(&float, vec![Value::Float(Some(3.0))]);
+        let converted = convert(&Element::init(ints.clone()), &list_of(&float), false).unwrap();
+        // Numbers of different kinds can be equal: the representations are compared.
+        assert_eq!(format!("{:?}", converted.value), format!("{floats:?}"));
+
+        let nested = list(&list_of(&int), vec![ints]);
+        let converted = convert(&Element::init(nested), &list_of(&list_of(&float)), false).unwrap();
+        assert_eq!(format!("{:?}", converted.value), format!("{:?}", list(&list_of(&float), vec![floats])));
+    }
+
+    #[test]
     fn divide_and_shifts_edge_cases() {
         let i20 = Element::init(Value::Integer(Some(20)));
         let zero = Element::init(Value::Integer(Some(0)));
