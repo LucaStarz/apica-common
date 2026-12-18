@@ -7,7 +7,7 @@ pub mod r#type;
 pub mod format;
 pub mod debug;
 
-pub use apica::{APICA_BYTECODE_COUNT, ApicaBytecode, OperandKind, RESERVED_APICA_BYTECODES};
+pub use apica::{APICA_BYTECODE_COUNT, ApicaBytecode, OperandKind, PlaceStep, RESERVED_APICA_BYTECODES, SwitchKey};
 pub use builtin_function::{BUILTIN_FUNCTION_BYTECODE_COUNT, BuiltinFunctionBytecode};
 pub use builtin_method::{BUILTIN_METHOD_BYTECODE_COUNT, BuiltinMethodBytecode};
 pub use entrypoint::{ENTRYPOINT_BYTECODE_COUNT, EntrypointBytecode};
@@ -20,7 +20,7 @@ mod tests {
 
     #[test]
     fn bytecode_counts_and_roundtrips() {
-        assert_eq!(APICA_BYTECODE_COUNT, 0x63);
+        assert_eq!(APICA_BYTECODE_COUNT, 0x6C);
         assert_eq!(ApicaBytecode::from_u8(0x4C), Some(ApicaBytecode::BuildDict));
         assert_eq!(ApicaBytecode::from_u8(0x4D), Some(ApicaBytecode::BuildError));
         assert_eq!(ApicaBytecode::from_u8(0x50), Some(ApicaBytecode::CallValue));
@@ -34,11 +34,18 @@ mod tests {
         assert_eq!(ApicaBytecode::from_u8(0x5A), Some(ApicaBytecode::ElementRef));
         assert_eq!(ApicaBytecode::from_u8(0x5B), Some(ApicaBytecode::TextTable));
         assert_eq!(ApicaBytecode::from_u8(0x62), Some(ApicaBytecode::BuiltinMethodCallThrough));
-        assert_eq!(ApicaBytecode::from_u8(0x63), None);
-        for raw in 0..8 {
+        assert_eq!(ApicaBytecode::from_u8(0x63), Some(ApicaBytecode::Unpack));
+        assert_eq!(ApicaBytecode::from_u8(0x64), Some(ApicaBytecode::BuiltinFunctionCallSpread));
+        assert_eq!(ApicaBytecode::from_u8(0x65), Some(ApicaBytecode::SwitchTable));
+        assert_eq!(ApicaBytecode::from_u8(0x6C), None);
+        for raw in 0..10 {
             assert_eq!(OperandKind::from_u8(raw).map(|kind| kind as u8), Some(raw));
         }
-        assert_eq!(OperandKind::from_u8(8), None);
+        assert_eq!(OperandKind::from_u8(10), None);
+        for tag in (0..8).chain([9, 0x10, 0x11]) {
+            assert_eq!(PlaceStep::from_tag(tag).map(PlaceStep::tag), Some(tag));
+        }
+        assert_eq!(PlaceStep::from_tag(OperandKind::Place as u8), None);
 
         // `from_u32` transmutes: every value below the count must be a declared builtin.
         let count = BUILTIN_FUNCTION_BYTECODE_COUNT as u32;
@@ -87,15 +94,17 @@ mod tests {
         assert_eq!(BuiltinFunctionBytecode::from_u32(0xE6), Some(BuiltinFunctionBytecode::SetCameraRotation));
         assert_eq!(BuiltinFunctionBytecode::from_u32(0xE7), Some(BuiltinFunctionBytecode::After));
         assert_eq!(BuiltinFunctionBytecode::from_u32(0xF6), Some(BuiltinFunctionBytecode::IsActionReleased));
-        assert_eq!(BuiltinFunctionBytecode::from_u32(0xF7), None);
-        assert_eq!(BUILTIN_FUNCTION_BYTECODE_COUNT, 0xF7);
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0xF7), Some(BuiltinFunctionBytecode::GetMonitorCount));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x189), Some(BuiltinFunctionBytecode::FormatNumber));
+        assert_eq!(BuiltinFunctionBytecode::from_u32(0x18A), None);
+        assert_eq!(BUILTIN_FUNCTION_BYTECODE_COUNT, 0x18A);
 
         let count = BUILTIN_METHOD_BYTECODE_COUNT as u32;
         for raw in 0..count {
             let method = BuiltinMethodBytecode::from_u32(raw);
             assert_eq!(method.map(|m| m as u32), Some(raw), "method {raw:#x}");
         }
-        assert_eq!(BUILTIN_METHOD_BYTECODE_COUNT, 0x45);
+        assert_eq!(BUILTIN_METHOD_BYTECODE_COUNT, 0x6B);
         assert_eq!(BuiltinMethodBytecode::from_u32(0x1E), Some(BuiltinMethodBytecode::Shuffle));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x20), Some(BuiltinMethodBytecode::Deserialize));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x21), Some(BuiltinMethodBytecode::Join));
@@ -104,7 +113,9 @@ mod tests {
         assert_eq!(BuiltinMethodBytecode::from_u32(0x3B), Some(BuiltinMethodBytecode::Map));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x40), Some(BuiltinMethodBytecode::SortBy));
         assert_eq!(BuiltinMethodBytecode::from_u32(0x44), Some(BuiltinMethodBytecode::Distinct));
-        assert_eq!(BuiltinMethodBytecode::from_u32(0x45), None);
+        assert_eq!(BuiltinMethodBytecode::from_u32(0x68), Some(BuiltinMethodBytecode::Previous));
+        assert_eq!(BuiltinMethodBytecode::from_u32(0x6A), Some(BuiltinMethodBytecode::IsSubsetOf));
+        assert_eq!(BuiltinMethodBytecode::from_u32(0x6B), None);
         assert!(BuiltinMethodBytecode::SortBy.modifies_receiver() && !BuiltinMethodBytecode::Map.modifies_receiver());
         assert!(BuiltinMethodBytecode::All.takes_function() && !BuiltinMethodBytecode::Sort.takes_function());
         assert!(BuiltinMethodBytecode::Sort.modifies_receiver());
@@ -126,8 +137,9 @@ mod tests {
         assert_eq!(SpecificationBytecode::from_source_name("icon"), Some(SpecificationBytecode::Icon));
         assert_eq!(SpecificationBytecode::from_u16(11), None);
 
-        assert_eq!(TYPE_BYTECODE_COUNT, 15);
+        assert_eq!(TYPE_BYTECODE_COUNT, 16);
         assert_eq!(TypeBytecode::from_u8(0x0E), Some(TypeBytecode::Struct));
+        assert_eq!(TypeBytecode::from_u8(0x0F), Some(TypeBytecode::Set));
         // `struct<Name>` is parsed on its own, like `enum<Name>`.
         assert_eq!(TypeBytecode::from_name("struct"), None);
         assert_eq!(TypeBytecode::from_name("function"), Some(TypeBytecode::Function));

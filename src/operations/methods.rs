@@ -8,6 +8,7 @@ use crate::bytecodes::BuiltinMethodBytecode;
 use crate::constants::errors;
 use crate::operations::{convert, repr, repr_type};
 use crate::results::{Element, OperationResult, Signal};
+use crate::operations::read_methods::set_element;
 use crate::values::dict_value::DictKey;
 use crate::values::{TypeValue, Value};
 
@@ -96,6 +97,97 @@ pub fn call_on_place(target: &mut Value, method: BuiltinMethodBytecode, args: &[
             ));
         }
 
+        (Value::List(list), M::RemoveValue) => {
+            let needle = arg(0)?;
+            let items = items(&mut list.items, name)?;
+            let found = items.iter().position(|v| {
+                crate::operations::equals(&Element::init(v.clone()), needle)
+                    .is_ok_and(|e| matches!(e.value, Value::Boolean(Some(true))))
+            });
+            if let Some(index) = found {
+                items.remove(index);
+            }
+            Value::Boolean(Some(found.is_some()))
+        }
+        (Value::List(list), M::Swap) => {
+            let items = items(&mut list.items, name)?;
+            let i = position(arg(0)?, items.len(), false, name)?;
+            let j = position(arg(1)?, items.len(), false, name)?;
+            items.swap(i, j);
+            Value::Null
+        }
+        (Value::List(list), M::RemoveRange) => {
+            let items = items(&mut list.items, name)?;
+            let start = position(arg(0)?, items.len(), true, name)?;
+            let end = position(arg(1)?, items.len(), true, name)?;
+            if start > end {
+                return Err(Signal::error(
+                    errors::INDEX_OUT_OF_BOUNDS_ERROR,
+                    format!("Invalid range in `{name}`: start {start} is after end {end}"),
+                ));
+            }
+            items.drain(start..end);
+            Value::Null
+        }
+        (Value::List(list), M::InsertAll) => {
+            let added = match &arg(1)?.value {
+                Value::List(other) => other.items.as_ref().ok_or_else(Signal::not_nullable_operation_error)?,
+                Value::Null => return Err(Signal::not_nullable_operation_error()),
+                _ => return Err(Signal::error(errors::TYPE_ERROR, "Method `insertAll` takes a list")),
+            };
+            let added = added
+                .iter()
+                .map(|v| element_of(&Element::init(v.clone()), &list.r#type, name))
+                .collect::<Result<Vec<_>, _>>()?;
+            let items = items(&mut list.items, name)?;
+            let index = position(arg(0)?, items.len(), true, name)?;
+            items.splice(index..index, added);
+            Value::Null
+        }
+        (Value::List(list), M::Resize) => {
+            let length = match arg(0)?.value {
+                Value::UnsignedInteger(Some(u)) => u,
+                Value::Integer(Some(i)) if i >= 0 => i as u64,
+                Value::Integer(Some(i)) => {
+                    return Err(Signal::error(
+                        errors::ARGUMENT_ERROR,
+                        format!("Method `resize` cannot take a negative length ({i})"),
+                    ));
+                }
+                _ => return Err(Signal::error(errors::TYPE_ERROR, "Method `resize` expects an <int> or a <uint>")),
+            };
+            if length > MAX_RESIZED_LENGTH {
+                return Err(Signal::error(
+                    errors::ARGUMENT_ERROR,
+                    format!("Method `resize` cannot make a list of more than {MAX_RESIZED_LENGTH} elements"),
+                ));
+            }
+            let value = element_of(arg(1)?, &list.r#type, name)?;
+            items(&mut list.items, name)?.resize(length as usize, value);
+            Value::Null
+        }
+
+        (Value::String(text), M::Insert) => {
+            let current = text.as_mut().ok_or_else(|| Signal::null_method_error(name))?;
+            let added = match &arg(1)?.value {
+                Value::String(Some(s)) => s.to_string(),
+                Value::Character(Some(c)) => char::from_u32(*c).map(String::from).unwrap_or_default(),
+                Value::Null | Value::String(None) | Value::Character(None) => {
+                    return Err(Signal::not_nullable_operation_error());
+                }
+                _ => {
+                    return Err(Signal::error(
+                        errors::TYPE_ERROR,
+                        "Method `insert` of a string takes a <string> or a <char>",
+                    ));
+                }
+            };
+            let mut chars: Vec<char> = current.chars().collect();
+            let index = position(arg(0)?, chars.len(), true, name)?;
+            chars.splice(index..index, added.chars());
+            *current = chars.into_iter().collect::<String>().into();
+            Value::Null
+        }
         (Value::String(text), M::Push) => {
             let text = text.as_mut().ok_or_else(|| Signal::null_method_error(name))?;
             let added = match &arg(0)?.value {
@@ -160,6 +252,31 @@ pub fn call_on_place(target: &mut Value, method: BuiltinMethodBytecode, args: &[
             Value::Null
         }
 
+        (Value::Set(set), M::Add | M::Remove) => {
+            let key = set_element(arg(0)?, &set.r#type, name)?;
+            let items = set.items.as_mut().ok_or_else(|| Signal::null_method_error(name))?;
+            // Whether the set changed.
+            Value::Boolean(Some(if method == M::Add { items.insert(key) } else { items.remove(&key) }))
+        }
+        (Value::Set(set), M::Clear) => {
+            set.items.as_mut().ok_or_else(|| Signal::null_method_error(name))?.clear();
+            Value::Null
+        }
+        (Value::Set(set), M::Extend) => {
+            let values: Vec<Value> = match &arg(0)?.value {
+                Value::Set(other) => other.sorted_values().ok_or_else(Signal::not_nullable_operation_error)?,
+                Value::List(other) => other.items.clone().ok_or_else(Signal::not_nullable_operation_error)?,
+                _ => return Err(Signal::error(errors::TYPE_ERROR, "Method `extend` of a set takes a set or a list")),
+            };
+            // Converted first: a failure leaves the set as it was.
+            let added = values
+                .into_iter()
+                .map(|value| set_element(&Element::init(value), &set.r#type, name))
+                .collect::<Result<Vec<_>, _>>()?;
+            set.items.as_mut().ok_or_else(|| Signal::null_method_error(name))?.extend(added);
+            Value::Null
+        }
+
         (Value::Null, _) => return Err(Signal::null_method_error(name)),
         (_, method) => {
             return Err(Signal::error(
@@ -170,6 +287,9 @@ pub fn call_on_place(target: &mut Value, method: BuiltinMethodBytecode, args: &[
     };
     Ok(Element::init(result))
 }
+
+/// Longest list `resize` makes.
+const MAX_RESIZED_LENGTH: u64 = 1 << 24;
 
 /// Shuffles the list `target` in place (Fisher-Yates); `below(n)` is a uniform random
 /// number in `[0, n)`.
@@ -252,18 +372,30 @@ pub fn compare_values(a: &Value, b: &Value) -> Result<Ordering, Signal> {
 pub const fn receivers(method: BuiltinMethodBytecode) -> &'static str {
     use BuiltinMethodBytecode as M;
     match method {
-        M::Push | M::Pop | M::Clear => "list, string or dict",
-        M::Insert | M::RemoveAt | M::Reverse | M::Sort | M::Shuffle | M::RandomChoice | M::Join
-        | M::Slice | M::First | M::Last | M::Min | M::Max | M::Extend | M::Fill
+        M::Clear => "list, dict or set",
+        M::Extend => "list or set",
+        M::Add | M::IsSubsetOf => "set",
+        M::Push | M::Pop => "list, string or dict",
+        M::RemoveAt | M::Reverse | M::Sort | M::Shuffle | M::RandomChoice | M::Join
+        | M::Slice | M::First | M::Last | M::Min | M::Max | M::Fill
         | M::Map | M::Filter | M::Find | M::Any | M::All | M::SortBy
-        | M::Reduce | M::Zip | M::GroupBy | M::Distinct => "list",
+        | M::Reduce | M::Zip | M::GroupBy | M::Distinct | M::FindIndex | M::FindLast | M::CountWhere
+        | M::RemoveWhere | M::RemoveValue | M::Swap | M::GetOr | M::RemoveRange | M::InsertAll
+        | M::Sorted | M::Shuffled | M::SortWith | M::Resize => "list",
+        M::Union | M::Intersect | M::Except => "list or set",
         M::Sum => "list of numbers",
-        M::Remove | M::Keys | M::Values | M::HasKey | M::Get | M::Merge => "dict",
-        M::Contains | M::IndexOf | M::LastIndexOf | M::Count => "string or list",
-        M::IsDigit | M::IsAlpha | M::IsWhitespace => "char or string",
+        M::Remove => "dict or set",
+        M::Keys | M::Values | M::HasKey | M::Get | M::Merge => "dict",
+        M::Contains => "string, list or set",
+        M::IndexOf | M::LastIndexOf | M::Count | M::Insert | M::Reversed => "string or list",
+        M::IsDigit | M::IsAlpha | M::IsWhitespace | M::IsAlphanumeric | M::IsUpper | M::IsLower => "char or string",
+        M::CodePoint => "char",
+        M::Next | M::Previous => "enumeration member",
         M::StartsWith | M::EndsWith | M::ToUpper | M::ToLower | M::Trim | M::Split | M::Replace
         | M::Substring | M::Deserialize | M::Repeat | M::PadLeft | M::PadRight | M::CharAt
-        | M::Chars | M::TrimStart | M::TrimEnd | M::ToInt | M::ToUint | M::ToFloat => "string",
+        | M::Chars | M::TrimStart | M::TrimEnd | M::ToInt | M::ToUint | M::ToFloat | M::Capitalize
+        | M::ToTitleCase | M::Lines | M::Words | M::RemovePrefix | M::RemoveSuffix | M::ReplaceFirst
+        | M::EqualsIgnoreCase | M::Compare | M::Truncate | M::Center | M::Matches | M::FindAll => "string",
         M::Serialize => "any value but a function, a reference, a type or an error",
         _ => "string, list or dict",
     }
@@ -447,7 +579,8 @@ mod tests {
         assert_eq!(call_on_place(&mut s, M::Pop, &[]).unwrap().value, Value::Character(Some('é' as u32)));
         assert_eq!(s, Value::string("abcd"));
         assert_eq!(error_name(call_on_place(&mut s, M::Push, &[el(Value::Integer(Some(1)))])), errors::TYPE_ERROR);
-        assert_eq!(error_name(call_on_place(&mut s, M::Insert, &[el(Value::Integer(Some(0))), el(Value::string("x"))])), errors::METHOD_ERROR);
+        call_on_place(&mut s, M::Insert, &[el(Value::Integer(Some(0))), el(Value::string("x"))]).unwrap();
+        assert!(matches!(&s, Value::String(Some(t)) if t.starts_with('x')));
         call_on_place(&mut s, M::Clear, &[]).unwrap();
         assert_eq!(s, Value::string(""));
         assert_eq!(error_name(call_on_place(&mut s, M::Pop, &[])), errors::INDEX_OUT_OF_BOUNDS_ERROR);
@@ -507,5 +640,27 @@ mod tests {
         assert_eq!(entries[&DictKey::String("b".into())], Value::Integer(Some(20)));
         assert_eq!(error_name(call_on_place(&mut d, M::Merge, &[el(Value::Null)])), errors::NULLABILITY_ERROR);
         assert_eq!(error_name(call_on_place(&mut d, M::Extend, &[el(Value::Null)])), errors::METHOD_ERROR);
+    }
+    #[test]
+    fn lists_changed_since_0_14() {
+        let int = TypeValue::new(TypeBytecode::Int, false);
+        let ints = |values: &[i64]| list(values.iter().map(|v| Value::Integer(Some(*v))).collect(), int.clone());
+        let i = |v: i64| el(Value::Integer(Some(v)));
+        let mut l = ints(&[1, 2, 3, 2]);
+        assert_eq!(call_on_place(&mut l, M::RemoveValue, &[i(2)]).unwrap().value, Value::Boolean(Some(true)));
+        assert_eq!(call_on_place(&mut l, M::RemoveValue, &[i(9)]).unwrap().value, Value::Boolean(Some(false)));
+        assert_eq!(repr(&el(l.clone())), "[1, 3, 2]");
+        call_on_place(&mut l, M::Swap, &[i(0), i(-1)]).unwrap();
+        assert_eq!(repr(&el(l.clone())), "[2, 3, 1]");
+        call_on_place(&mut l, M::InsertAll, &[i(1), el(ints(&[7, 8]))]).unwrap();
+        assert_eq!(repr(&el(l.clone())), "[2, 7, 8, 3, 1]");
+        call_on_place(&mut l, M::RemoveRange, &[i(1), i(3)]).unwrap();
+        assert_eq!(repr(&el(l.clone())), "[2, 3, 1]");
+        assert_eq!(error_name(call_on_place(&mut l, M::RemoveRange, &[i(2), i(1)])), errors::INDEX_OUT_OF_BOUNDS_ERROR);
+        call_on_place(&mut l, M::Resize, &[i(5), i(0)]).unwrap();
+        assert_eq!(repr(&el(l.clone())), "[2, 3, 1, 0, 0]");
+        call_on_place(&mut l, M::Resize, &[i(1), i(0)]).unwrap();
+        assert_eq!(repr(&el(l.clone())), "[2]");
+        assert_eq!(error_name(call_on_place(&mut l, M::Resize, &[i(-1), i(0)])), errors::ARGUMENT_ERROR);
     }
 }

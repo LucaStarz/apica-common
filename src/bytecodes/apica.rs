@@ -154,7 +154,8 @@ pub enum ApicaBytecode {
     // Instructions that do the work of several others. Their operands are either on the
     // stack or written in the instruction (see `OperandKind`).
     /// `Operation <u8 operator> <u8 operands> <left> <right>`: pushes the result of a
-    /// binary operator (`Add`, `LessThan`, `IndexAccess`…), named by its opcode. The low
+    /// binary operator (`Add`, `LessThan`, `IndexAccess`…), named by its opcode or, since
+    /// 0.14.0, by its typed form (`numbers::TypedOperator`). The low
     /// half of `operands` is the kind of the left one, the high half the kind of the right
     /// one. The variables are read in place: the collection of an `IndexAccess` is not copied.
     Operation = 0x5E,
@@ -171,6 +172,127 @@ pub enum ApicaBytecode {
     /// first deepest) then a reference to the receiver, which the method does not modify,
     /// and pushes its result. `BuiltinMethodCallWithArguments` without copying the receiver.
     BuiltinMethodCallThrough = 0x62,
+    /// `Unpack <u8 count>`: pops `count` types (the last one first), then a list of exactly
+    /// `count` elements, and pushes its elements, each converted to its type: the arguments
+    /// `f(...values)` gives. Since 0.14.0.
+    Unpack = 0x63,
+    /// `BuiltinFunctionCallSpread <u32 function> <u8 argument count>`: `BuiltinFunctionCall`
+    /// whose last argument is a list that stands for its elements: `APICA::LogInfo(a, ...values)`.
+    /// Since 0.14.0.
+    BuiltinFunctionCallSpread = 0x64,
+    /// `SwitchTable <u16 table> <u8 key kind> <u16 count> (<key> <u32 distance>)…
+    /// <u32 default distance>`: pops a value and jumps forward to the distance of the equal
+    /// key, else to the default one; the distances start at the end of the instruction. The
+    /// keys are of one kind (`SwitchKey`) and differ; a value of another kind, or null, takes
+    /// the default. `table` numbers the instruction in the program, from 0. Since 0.14.0.
+    SwitchTable = 0x65,
+
+    // Instructions on a place: a variable, then the attributes and the elements followed from
+    // it (`enemies[i].position.x`). It is written in the instruction (see `PlaceStep`), so
+    // nothing is copied and no reference is made.
+    /// `LoadPlace <place>`: pushes the value of a place. Since 0.14.0.
+    LoadPlace = 0x66,
+    /// `StorePlace <place> <u8 operand> <value>`: `place = value`, leaving nothing on the
+    /// stack. The last step is an attribute or an element. Since 0.14.0.
+    StorePlace = 0x67,
+    /// `UpdatePlace <u8 operator> <place> <u8 operand> <right>`: `place = place operator
+    /// right`, leaving nothing on the stack. Since 0.14.0.
+    UpdatePlace = 0x68,
+
+    /// `Compute <u8 operator> <u16 slot> <u8 operands> <left> <right>`: `local = left operator
+    /// right` on numbers whose result is of the type of the variable, which is not constant.
+    /// Leaves nothing on the stack. Since 0.14.0.
+    Compute = 0x69,
+    /// `StepLoop <u8 operator> <u16 slot> <u8 comparison> <u8 operands> <step> <limit>
+    /// <u32 distance>`: `local = local operator step`, then jumps back when `local comparison
+    /// limit` is true: the end of a `for`. Since 0.14.0.
+    StepLoop = 0x6A,
+    /// `LoadSmall <u8 type> <i16>`: `LoadConst` for a whole number that 16 bits hold, an `int`, an
+    /// `uint`, a `float` or a `char`. Since 0.14.0.
+    LoadSmall = 0x6B,
+}
+
+/// Steps of a place.
+///
+/// A place is `<u8 length> <u8 head> <u16 slot> <step>…`: `length` counts the bytes after it.
+/// The bit 7 of `head` tells whether the variable is global, the bits 4 to 6 count the indexes
+/// taken from the stack (the first one deepest, all of them below the other operands of the
+/// instruction) and the bits 0 to 3 count the steps. A step is `<u8 tag>`, then its operand. A
+/// step from a reference starts from what it designates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PlaceStep {
+    /// An element. The tag is the `OperandKind` of its index (or its key), whose bytes follow;
+    /// a place cannot be the index of another one.
+    Element(OperandKind),
+    /// `<u16 field>`: an attribute of an instance. The tag is `0x10`.
+    Field,
+    /// What a reference designates. The tag is `0x11`.
+    Dereference,
+}
+
+impl PlaceStep {
+    /// The most steps in a place.
+    pub const MAX_STEPS: usize = 15;
+    /// The most indexes a place takes from the stack.
+    pub const MAX_STACKED: usize = 7;
+
+    #[inline(always)]
+    pub const fn tag(self) -> u8 {
+        match self {
+            Self::Element(kind) => kind as u8,
+            Self::Field => 0x10,
+            Self::Dereference => 0x11,
+        }
+    }
+
+    #[inline(always)]
+    pub const fn from_tag(tag: u8) -> Option<Self> {
+        match tag {
+            0x10 => Some(Self::Field),
+            0x11 => Some(Self::Dereference),
+            _ => match OperandKind::from_u8(tag) {
+                Some(OperandKind::Place) | None => None,
+                Some(kind) => Some(Self::Element(kind)),
+            },
+        }
+    }
+}
+
+/// The keys of a `SwitchTable`.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SwitchKey {
+    /// `<i64>`.
+    Int = 0,
+    /// `<u64>`.
+    UnsignedInt = 1,
+    /// `<u32>`: a code point.
+    Char = 2,
+    /// `<u16>`: a text of the table.
+    Text = 3,
+}
+
+impl SwitchKey {
+    #[inline(always)]
+    pub const fn from_u8(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::Int),
+            1 => Some(Self::UnsignedInt),
+            2 => Some(Self::Char),
+            3 => Some(Self::Text),
+            _ => None,
+        }
+    }
+
+    /// Bytes of a key.
+    #[inline(always)]
+    pub const fn size(self) -> usize {
+        match self {
+            Self::Int | Self::UnsignedInt => 8,
+            Self::Char => 4,
+            Self::Text => 2,
+        }
+    }
 }
 
 /// Where an operand of `Operation`, `JumpOnOperation` or `UpdateVariable` comes from.
@@ -193,6 +315,10 @@ pub enum OperandKind {
     Float = 6,
     /// `<u16>`: a text of the table.
     Text = 7,
+    /// A place (see `PlaceStep`) that takes nothing from the stack. Since 0.14.0.
+    Place = 8,
+    /// `<i16>`: an `int`. Since 0.14.0.
+    SmallInt = 9,
 }
 
 impl OperandKind {
@@ -207,22 +333,25 @@ impl OperandKind {
             5 => Some(Self::Int),
             6 => Some(Self::Float),
             7 => Some(Self::Text),
+            8 => Some(Self::Place),
+            9 => Some(Self::SmallInt),
             _ => None,
         }
     }
 
-    /// Bytes that follow in the instruction.
+    /// Bytes that follow in the instruction. A place adds to this one those that it counts.
     #[inline(always)]
     pub const fn size(self) -> usize {
         match self {
             Self::Stack => 0,
-            Self::Local | Self::Global | Self::SmallUint | Self::Text => 2,
+            Self::Place => 1,
+            Self::Local | Self::Global | Self::SmallUint | Self::SmallInt | Self::Text => 2,
             Self::Uint | Self::Int | Self::Float => 8,
         }
     }
 }
 
-pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::BuiltinMethodCallThrough as usize) + 1;
+pub const APICA_BYTECODE_COUNT: usize = (ApicaBytecode::LoadSmall as usize) + 1;
 
 /// Values below `APICA_BYTECODE_COUNT` that name no opcode (former `LogicalAnd` and
 /// `LogicalOr`).

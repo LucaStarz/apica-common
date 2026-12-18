@@ -1,9 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use crate::bytecodes::TypeBytecode;
-use crate::operations::repr::{repr_dict, repr_error, repr_list, repr_struct, repr_type};
+use crate::operations::repr::{repr_dict, repr_error, repr_list, repr_set, repr_struct, repr_type};
 use crate::results::{Element, OperationResult, Signal};
 use crate::utils::chars::character_to_utf8;
-use crate::values::{ErrorValue, FunctionValue, ListValue, ReferenceValue, StructValue, TypeValue, Value};
+use crate::values::{ErrorValue, FunctionValue, ListValue, ReferenceValue, SetValue, StructValue, TypeValue, Value};
 use crate::values::dict_value::{DictKey, DictValue};
 
 pub fn convert(left: &Element, target: &TypeValue, auto: bool) -> OperationResult {
@@ -22,6 +22,7 @@ pub fn convert(left: &Element, target: &TypeValue, auto: bool) -> OperationResul
         Value::Dict(value) => convert_dict(value, target, auto),
         Value::Function(value) => convert_function(value, target, auto),
         Value::Struct(value) => convert_struct(value, target, auto),
+        Value::Set(value) => convert_set(value, target, auto),
     };
 
     match result {
@@ -87,6 +88,7 @@ fn convert_null(target: &TypeValue) -> Option<Element> {
             name: target.struct_name.clone()?,
             fields: None,
         })),
+        TypeBytecode::Set => Value::Set(Box::new(SetValue::new(None, target.contained.first()?.clone()))),
     };
     Some(Element::init(value))
 }
@@ -564,7 +566,7 @@ fn changes_numbers(target: &TypeValue, from: &TypeValue) -> bool {
         matches!(kind, TypeBytecode::Int | TypeBytecode::UnsignedInt | TypeBytecode::Float)
     };
     match target.kind {
-        TypeBytecode::List | TypeBytecode::Dict => {
+        TypeBytecode::List | TypeBytecode::Dict | TypeBytecode::Set => {
             target.contained.iter().zip(&from.contained).any(|(t, f)| changes_numbers(t, f))
         }
         kind => is_number(kind) && is_number(from.kind) && kind != from.kind,
@@ -605,6 +607,16 @@ fn convert_list(left: &ListValue, target: &TypeValue, auto: bool) -> Option<Elem
                 r#type: target_inner.clone(),
             }))
         }
+        // Only asked: the repeated elements are dropped.
+        TypeBytecode::Set if !auto => {
+            let element = target.contained.first()?;
+            let items = match left.items.as_ref() {
+                Some(items) => Some(set_items(items.iter(), element)?),
+                None if target.is_nullable => None,
+                None => return None,
+            };
+            Value::Set(Box::new(SetValue::new(items, element.clone())))
+        }
         TypeBytecode::Bool => {
             if auto {
                 return None;
@@ -629,6 +641,57 @@ fn convert_list(left: &ListValue, target: &TypeValue, auto: bool) -> Option<Elem
                 vec![left.r#type.clone()],
             )))
         }
+        _ => return None,
+    };
+    Some(Element::init(value))
+}
+
+/// The elements `items` converted to `element`, a type of dictionary keys.
+fn set_items<'a>(items: impl Iterator<Item = &'a Value>, element: &TypeValue) -> Option<HashSet<DictKey>> {
+    items
+        .map(|item| {
+            let converted = convert(&Element::init(item.clone()), element, false).ok()?;
+            DictKey::from_value(&converted.value).ok()
+        })
+        .collect()
+}
+
+fn convert_set(left: &SetValue, target: &TypeValue, auto: bool) -> Option<Element> {
+    let value = match target.kind {
+        TypeBytecode::Any => Value::Set(Box::new(left.clone())),
+        TypeBytecode::Set => {
+            let element = target.contained.first()?;
+            match left.items.as_ref() {
+                None if !target.is_nullable => return None,
+                None => Value::Set(Box::new(SetValue::new(None, element.clone()))),
+                Some(_) if element.can_collect(&left.r#type) && !changes_numbers(element, &left.r#type) => {
+                    Value::Set(Box::new(left.clone()))
+                }
+                Some(_) => {
+                    let values = left.sorted_values()?;
+                    Value::Set(Box::new(SetValue::new(Some(set_items(values.iter(), element)?), element.clone())))
+                }
+            }
+        }
+        // The elements in the order of the keys of a dictionary.
+        TypeBytecode::List if !auto => {
+            let element = target.contained.first()?;
+            let Some(values) = left.sorted_values() else {
+                return target.is_nullable.then(|| Element::init(Value::List(Box::new(ListValue { items: None, r#type: element.clone() }))));
+            };
+            let items = values
+                .into_iter()
+                .map(|item| convert(&Element::init(item), element, false).ok().map(|e| e.value))
+                .collect::<Option<Vec<_>>>()?;
+            Value::List(Box::new(ListValue { items: Some(items), r#type: element.clone() }))
+        }
+        TypeBytecode::Bool if !auto => Value::Boolean(Some(left.items.as_ref().is_some_and(|items| !items.is_empty()))),
+        TypeBytecode::String if !auto => Value::String(repr_set(left).map(Into::into)),
+        TypeBytecode::Type if !auto => Value::Type(Box::new(TypeValue::with_contained(
+            TypeBytecode::Set,
+            target.is_nullable,
+            vec![left.r#type.clone()],
+        ))),
         _ => return None,
     };
     Some(Element::init(value))

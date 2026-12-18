@@ -93,9 +93,60 @@ pub enum BuiltinMethodBytecode {
     GroupBy = 0x43,
 
     Distinct = 0x44,
+
+    // Lists, calling a function on each element (`count` and `sort` given a function).
+    FindIndex = 0x45,
+    FindLast = 0x46,
+    CountWhere = 0x47,
+    RemoveWhere = 0x48,
+    // Lists, modified in place.
+    RemoveValue = 0x49,
+    Swap = 0x4A,
+    // Lists, read.
+    GetOr = 0x4B,
+    // Lists, modified in place.
+    RemoveRange = 0x4C,
+    InsertAll = 0x4D,
+    // Copies of lists (`reversed` also on strings).
+    Reversed = 0x4E,
+    Sorted = 0x4F,
+    Shuffled = 0x50,
+    // Lists, sorted in place with a comparison function.
+    SortWith = 0x51,
+    // Lists, read.
+    Union = 0x52,
+    Intersect = 0x53,
+    Except = 0x54,
+    // Lists, modified in place.
+    Resize = 0x55,
+    // Strings (`isAlphanumeric`, `isUpper`, `isLower` and `codePoint` also on characters).
+    Capitalize = 0x56,
+    ToTitleCase = 0x57,
+    Lines = 0x58,
+    Words = 0x59,
+    RemovePrefix = 0x5A,
+    RemoveSuffix = 0x5B,
+    ReplaceFirst = 0x5C,
+    IsAlphanumeric = 0x5D,
+    IsUpper = 0x5E,
+    IsLower = 0x5F,
+    EqualsIgnoreCase = 0x60,
+    Compare = 0x61,
+    CodePoint = 0x62,
+    Truncate = 0x63,
+    Center = 0x64,
+    Matches = 0x65,
+    FindAll = 0x66,
+    // Members of an enumeration: the argument is the list of its members.
+    Next = 0x67,
+    Previous = 0x68,
+    /// `set.add(value)`, since 0.14.0.
+    Add = 0x69,
+    /// `set.isSubsetOf(other)`, since 0.14.0.
+    IsSubsetOf = 0x6A,
 }
 
-pub const BUILTIN_METHOD_BYTECODE_COUNT: usize = (BuiltinMethodBytecode::Distinct as usize) + 1;
+pub const BUILTIN_METHOD_BYTECODE_COUNT: usize = (BuiltinMethodBytecode::IsSubsetOf as usize) + 1;
 
 impl BuiltinMethodBytecode {
     /// Whether the method modifies its receiver: it is called on a place (a variable,
@@ -117,6 +168,14 @@ impl BuiltinMethodBytecode {
                 | Self::Fill
                 | Self::Merge
                 | Self::SortBy
+                | Self::RemoveWhere
+                | Self::RemoveValue
+                | Self::Swap
+                | Self::RemoveRange
+                | Self::InsertAll
+                | Self::SortWith
+                | Self::Resize
+                | Self::Add
         )
     }
 
@@ -135,6 +194,11 @@ impl BuiltinMethodBytecode {
                 | Self::Reduce
                 | Self::Zip
                 | Self::GroupBy
+                | Self::FindIndex
+                | Self::FindLast
+                | Self::CountWhere
+                | Self::RemoveWhere
+                | Self::SortWith
         )
     }
 
@@ -217,6 +281,44 @@ impl BuiltinMethodBytecode {
             Self::Zip => "zip",
             Self::GroupBy => "groupBy",
             Self::Distinct => "distinct",
+            Self::FindIndex => "findIndex",
+            Self::FindLast => "findLast",
+            Self::CountWhere => "count",
+            Self::RemoveWhere => "removeWhere",
+            Self::RemoveValue => "removeValue",
+            Self::Swap => "swap",
+            Self::GetOr => "getOr",
+            Self::RemoveRange => "removeRange",
+            Self::InsertAll => "insertAll",
+            Self::Reversed => "reversed",
+            Self::Sorted => "sorted",
+            Self::Shuffled => "shuffled",
+            Self::SortWith => "sort",
+            Self::Union => "union",
+            Self::Intersect => "intersect",
+            Self::Except => "except",
+            Self::Resize => "resize",
+            Self::Capitalize => "capitalize",
+            Self::ToTitleCase => "toTitleCase",
+            Self::Lines => "lines",
+            Self::Words => "words",
+            Self::RemovePrefix => "removePrefix",
+            Self::RemoveSuffix => "removeSuffix",
+            Self::ReplaceFirst => "replaceFirst",
+            Self::IsAlphanumeric => "isAlphanumeric",
+            Self::IsUpper => "isUpper",
+            Self::IsLower => "isLower",
+            Self::EqualsIgnoreCase => "equalsIgnoreCase",
+            Self::Compare => "compare",
+            Self::CodePoint => "codePoint",
+            Self::Truncate => "truncate",
+            Self::Center => "center",
+            Self::Matches => "matches",
+            Self::FindAll => "findAll",
+            Self::Next => "next",
+            Self::Previous => "previous",
+            Self::Add => "add",
+            Self::IsSubsetOf => "isSubsetOf",
         }
     }
 

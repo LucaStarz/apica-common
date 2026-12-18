@@ -20,21 +20,23 @@ pub enum TypeBytecode {
     /// `struct<Name>`: an instance of the user structure `Name`. In bytecode the name
     /// follows the type, as a string.
     Struct = 0x0E,
+    /// `set<element>`: values without order nor repetition. Since 0.14.0.
+    Set = 0x0F,
 }
 
-pub const TYPE_BYTECODE_COUNT: usize = (TypeBytecode::Struct as usize) + 1;
+pub const TYPE_BYTECODE_COUNT: usize = (TypeBytecode::Set as usize) + 1;
 
 impl TypeBytecode {
     pub const ALL: [Self; TYPE_BYTECODE_COUNT] = [
         Self::Null, Self::Any, Self::Int, Self::UnsignedInt, Self::Float, Self::Bool,
         Self::Char, Self::String, Self::Error, Self::Type, Self::Reference, Self::List,
-        Self::Dict, Self::Function, Self::Struct,
+        Self::Dict, Self::Function, Self::Struct, Self::Set,
     ];
 
     pub const SOURCE_NAMEABLE: &'static [Self] = &[
         Self::Any, Self::Int, Self::UnsignedInt, Self::Float, Self::Bool, Self::Char,
         Self::String, Self::Error, Self::Type, Self::Reference, Self::List, Self::Dict,
-        Self::Function,
+        Self::Function, Self::Set,
     ];
 
     #[inline]
@@ -69,6 +71,7 @@ impl TypeBytecode {
             Self::Dict => "dict",
             Self::Function => "function",
             Self::Struct => "struct",
+            Self::Set => "set",
         }
     }
 }

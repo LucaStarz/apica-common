@@ -12,3 +12,5 @@ pub mod move_result;
 pub mod easing;
 pub mod particles;
 pub mod shader_params;
+pub mod enums;
+pub mod shapes;

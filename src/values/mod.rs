@@ -5,6 +5,7 @@ pub mod type_value;
 pub mod dict_value;
 pub mod function_value;
 pub mod struct_value;
+pub mod set_value;
 
 pub use error_value::ErrorValue;
 pub use list_value::ListValue;
@@ -12,6 +13,7 @@ pub use reference_value::{ReferenceStep, ReferenceValue};
 pub use type_value::{BUILTIN_TYPE_NAME, HandleType, TypeValue};
 pub use function_value::FunctionValue;
 pub use struct_value::StructValue;
+pub use set_value::SetValue;
 
 use crate::bytecodes::TypeBytecode;
 use crate::values::dict_value::DictValue;
@@ -35,6 +37,7 @@ pub enum Value {
     Dict(Box<DictValue>),
     Function(Box<FunctionValue>),
     Struct(Box<StructValue>),
+    Set(Box<SetValue>),
 }
 
 impl Value {
@@ -55,6 +58,7 @@ impl Value {
             Self::Dict(value) => value.entries.is_none(),
             Self::Function(value) => value.address.is_none(),
             Self::Struct(value) => value.fields.is_none(),
+            Self::Set(value) => value.items.is_none(),
         }
     }
 

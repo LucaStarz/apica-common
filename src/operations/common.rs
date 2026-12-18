@@ -270,6 +270,15 @@ pub fn equals_value(left: &Value, right: &Value) -> Option<bool> {
             }
             _ => None,
         },
+        Value::Set(l) => match right {
+            Value::Null => Some(l.items.is_none()),
+            Value::Set(r) => Some(match (&l.items, &r.items) {
+                (None, None) => true,
+                (Some(le), Some(re)) => le == re && (le.is_empty() || l.r#type.equals(&r.r#type)),
+                _ => false,
+            }),
+            _ => None,
+        },
         Value::Dict(l) => match right {
             Value::Null => Some(l.entries.is_none()),
             Value::Dict(r) => {

@@ -45,6 +45,12 @@ pub const PARTICLE_CONFIG_FIELDS: &[ParticleField] = &[
     float("size_end", 0.0),
     color("color_start", 0xFFFF_FFFF),
     color("color_end", 0x00FF_FFFF),
+    // Since 0.14.0: a frame of a spritesheet drawn in place of a square (`0`, the default, for none),
+    // turned by `spin` radians per second, between the two.
+    ParticleField { name: "spritesheet", kind: TypeBytecode::UnsignedInt, handle: Some(HandleType::Spritesheet), default: 0.0 },
+    ParticleField { name: "frame", kind: TypeBytecode::UnsignedInt, handle: None, default: 0.0 },
+    float("spin_min", 0.0),
+    float("spin_max", 0.0),
 ];
 
 impl ParticleField {

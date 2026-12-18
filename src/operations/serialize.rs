@@ -9,6 +9,7 @@
 //! true  'a'  "text" a bool, a char, a string ("\n", "\t", "\\", "\"", "\u{1F600}")
 //! list<int!>[1, 2]
 //! dict<string!, uint!>{"a": 1u, "b": 2u}
+//! set<int!>{1, 2}
 //! struct<Player>{name: "Ada", lives: 3u}
 //! ```
 //!
@@ -23,7 +24,7 @@ use crate::constants::errors;
 use crate::operations::convert;
 use crate::results::{Element, Signal};
 use crate::values::dict_value::{DictKey, DictValue};
-use crate::values::{ListValue, StructValue, TypeValue, Value};
+use crate::values::{ListValue, SetValue, StructValue, TypeValue, Value};
 
 /// Deepest nesting of lists, dictionaries and structures `deserialize` reads.
 pub const MAX_DEPTH: usize = 256;
@@ -73,6 +74,7 @@ fn null_type(value: &Value) -> TypeValue {
             signature
         }
         Value::Struct(s) => TypeValue::structure(s.name.clone(), true),
+        Value::Set(s) => TypeValue::with_contained(TypeBytecode::Set, true, vec![s.r#type.clone()]),
         Value::Null => simple(TypeBytecode::Null),
     }
 }
@@ -129,6 +131,16 @@ fn write_value(out: &mut String, value: &Value, depth: usize) -> Result<(), Sign
                 write_value(out, item, depth + 1)?;
             }
             out.push(']');
+        }
+        Value::Set(set) => {
+            let _ = write!(out, "set<{}>{{", set.r#type);
+            for (i, item) in set.sorted_values().into_iter().flatten().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                write_value(out, &item, depth + 1)?;
+            }
+            out.push('}');
         }
         Value::Dict(dict) => {
             let _ = write!(out, "dict<{}, {}>{{", dict.key_type, dict.value_type);
@@ -277,6 +289,7 @@ impl Reader<'_> {
                     }
                     "list" => self.list(depth),
                     "dict" => self.dict(depth),
+                    "set" => self.set(depth),
                     "struct" => self.structure(depth),
                     _ => {
                         self.pos = start;
@@ -424,7 +437,7 @@ impl Reader<'_> {
                 self.expect('>')?;
             }
             let expected = match kind {
-                TypeBytecode::List | TypeBytecode::Reference => contained.len() == 1,
+                TypeBytecode::List | TypeBytecode::Reference | TypeBytecode::Set => contained.len() == 1,
                 TypeBytecode::Dict => contained.len() == 2,
                 TypeBytecode::Function => !contained.is_empty(),
                 _ => contained.is_empty(),
@@ -467,6 +480,26 @@ impl Reader<'_> {
             self.expect(']')?;
         }
         Ok(Value::List(Box::new(ListValue { items: Some(items), r#type: ty })))
+    }
+
+    fn set(&mut self, depth: usize) -> Result<Value, Signal> {
+        self.expect('<')?;
+        let ty = self.type_value(depth + 1)?;
+        self.expect('>')?;
+        self.expect('{')?;
+        let mut items = std::collections::HashSet::new();
+        if !self.eat('}') {
+            loop {
+                let item = self.value(depth + 1)?;
+                let item = self.element(item, &ty)?;
+                items.insert(DictKey::from_value(&item).map_err(|_| self.error("invalid set element"))?);
+                if !self.eat(',') {
+                    break;
+                }
+            }
+            self.expect('}')?;
+        }
+        Ok(Value::Set(Box::new(SetValue::new(Some(items), ty))))
     }
 
     fn dict(&mut self, depth: usize) -> Result<Value, Signal> {

@@ -38,10 +38,14 @@ pub enum HandleType {
     Color,
     Canvas,
     Timer,
+    /// A particle emitter (`APICA::CreateEmitter`).
+    Emitter,
+    /// A spatial grid (`APICA::CreateSpatialGrid`).
+    Grid,
 }
 
 impl HandleType {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::Spritesheet,
         Self::Font,
         Self::Shader,
@@ -50,6 +54,8 @@ impl HandleType {
         Self::Color,
         Self::Canvas,
         Self::Timer,
+        Self::Emitter,
+        Self::Grid,
     ];
 
     /// Name of the resource inside `builtin<…>`.
@@ -64,6 +70,8 @@ impl HandleType {
             Self::Color => "color",
             Self::Canvas => "canvas",
             Self::Timer => "timer",
+            Self::Emitter => "emitter",
+            Self::Grid => "grid",
         }
     }
 

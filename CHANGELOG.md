@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0]
+
+### Added
+
+- `TypeBytecode::Set` (`0x0F`) and `Value::Set`: values held once each.
+- `ApicaBytecode::Unpack` (`0x63`) and `BuiltinFunctionCallSpread` (`0x64`): a list given as
+  arguments.
+- `ApicaBytecode::SwitchTable` (`0x65`) and `SwitchKey`: a `switch` that goes straight to its case.
+- `ApicaBytecode::LoadPlace` (`0x66`), `StorePlace` (`0x67`), `UpdatePlace` (`0x68`), `Compute`
+  (`0x69`), `StepLoop` (`0x6A`) and `LoadSmall` (`0x6B`), with `OperandKind::Place`,
+  `OperandKind::SmallInt` and `PlaceStep`: attributes, elements, operations and loops in one
+  instruction.
+- `operations::numbers::TypedOperator`: an operator whose operands have a known type.
+- `bytecodes::format::compress` and `expand`: the compressed form of a bytecode file.
+- Builtin function bytecodes `0xF7` to `0x189`: window, inputs, drawings, lights, images,
+  interface, sounds, rays, polygons, spatial grids, files, saved data, JSON, CSV, Base64…
+- Builtin method bytecodes `0x45` to `0x6A`, for lists, texts, enumerations and sets.
+- `constants::enums`: `APICA::Color`, `ScalingMode`, `CursorShape`, `InputDevice`,
+  `MessageBoxKind`, `SoundGroup`, `Wave`, `AudioEffect`, `Direction`, `Weekday` and `Month`.
+- `constants::shapes`: the structures `APICA::Size`, `Point`, `Rect` and `RayHit`.
+- `ApicaBlendMode::Multiply`, `HandleType::Emitter` and `HandleType::Grid`, and the attributes
+  `spritesheet`, `frame`, `spin_min` and `spin_max` of `APICA::ParticleConfig`.
+- `operations::data` and `operations::geometry`: the builtin functions on formats and shapes.
+- `operations::assign::assign_owned` and `operations::index::{element, element_mut}`.
+
+### Changed
+
+- `BYTECODE_VERSION` is 6.
+- The crate depends on `regex` and `miniz_oxide`.
+- Replacing an element of a list or a dict no longer copies the old one.
+
 ## [0.13.0]
 
 ### Added

@@ -1,6 +1,6 @@
 use crate::results::Element;
 use crate::utils::chars::character_to_utf8;
-use crate::values::{ErrorValue, ListValue, ReferenceStep, StructValue, TypeValue, Value};
+use crate::values::{ErrorValue, ListValue, ReferenceStep, SetValue, StructValue, TypeValue, Value};
 use crate::values::dict_value::DictValue;
 
 #[inline]
@@ -55,6 +55,7 @@ pub fn repr_value(value: &Value) -> String {
             None => "null".to_string(),
         },
         Value::Struct(value) => repr_struct(value).unwrap_or_else(|| "null".to_string()),
+        Value::Set(value) => repr_set(value).unwrap_or_else(|| "null".to_string()),
     }
 }
 
@@ -97,6 +98,12 @@ pub fn repr_list(value: &ListValue) -> Option<String> {
     }
     out.push(']');
     Some(out)
+}
+
+/// `{1, 2, 3}`, in the order of the keys of a dictionary.
+pub fn repr_set(value: &SetValue) -> Option<String> {
+    let items: Vec<String> = value.sorted_values()?.iter().map(repr_value).collect();
+    Some(format!("{{{}}}", items.join(", ")))
 }
 
 pub fn repr_dict(value: &DictValue) -> Option<String> {

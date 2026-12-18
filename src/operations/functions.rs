@@ -415,6 +415,31 @@ pub const fn is_pure(bytecode: BuiltinFunctionBytecode) -> bool {
             | B::Hypot
             | B::Remap
             | B::FormatFloat
+            | B::ParseColor
+            | B::ColorToHex
+            | B::JoinPath
+            | B::GetFileName
+            | B::GetFileExtension
+            | B::GetParentPath
+            | B::ParseJSON
+            | B::ToJSON
+            | B::ParseCSV
+            | B::Compress
+            | B::Decompress
+            | B::EncodeBase64
+            | B::DecodeBase64
+            | B::HashText
+            | B::FromCodePoint
+            | B::DistanceToLine
+            | B::GetClosestPointOnLine
+            | B::DistanceToRect
+            | B::BounceVector
+            | B::GetRectOverlap
+            | B::DoPolygonsCollide
+            | B::CheckCirclePolygonCollision
+            | B::Raycast
+            | B::RaycastTilemap
+            | B::HasLineOfSight
     )
 }
 
@@ -659,6 +684,8 @@ fn eval(bytecode: BuiltinFunctionBytecode, args: &[Element]) -> OperationResult 
             }
             Ok(Element::init(Value::string(format!("{x:.*}", decimals as usize))))
         }
+        B::ParseColor | B::ColorToHex | B::JoinPath | B::GetFileName | B::GetFileExtension | B::GetParentPath | B::ParseJSON | B::ToJSON | B::ParseCSV | B::Compress | B::Decompress | B::EncodeBase64 | B::DecodeBase64 | B::HashText | B::FromCodePoint => crate::operations::data::call(bytecode, args),
+        B::DistanceToLine | B::GetClosestPointOnLine | B::DistanceToRect | B::BounceVector | B::GetRectOverlap | B::DoPolygonsCollide | B::CheckCirclePolygonCollision | B::Raycast | B::RaycastTilemap | B::HasLineOfSight => crate::operations::geometry::call(bytecode, args),
         _ => Err(Signal::error(errors::ARGUMENT_ERROR, format!("`APICA::{bytecode:?}` is not a computation"))),
     }
 }

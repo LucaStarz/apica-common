@@ -89,6 +89,49 @@ pub fn index(target: &Element, idx: &Element) -> Result<Element, Signal> {
     }
 }
 
+/// The element `idx` of a list or a dict, where it is.
+pub fn element<'a>(target: &'a Value, idx: &Element) -> Result<&'a Value, Signal> {
+    match target {
+        Value::List(list_val) => {
+            let raw_idx = resolve_raw_index(idx, OPERATOR_ACCESS_NAME)?;
+            let Some(items) = &list_val.items else {
+                return Err(Signal::null_operation_error(OPERATOR_ACCESS_NAME));
+            };
+            Ok(&items[resolve_position(raw_idx, items.len())?])
+        }
+        Value::Dict(dict_val) => {
+            let Some(entries) = &dict_val.entries else {
+                return Err(Signal::null_operation_error(OPERATOR_ACCESS_NAME));
+            };
+            entries.get(&resolve_key(&dict_val.key_type, idx)?).ok_or_else(|| missing_key_error(idx))
+        }
+        value if value.is_null() => Err(Signal::null_operation_error(OPERATOR_ACCESS_NAME)),
+        _ => Err(Signal::error(errors::INDEX_ERROR, "Only a list or a dictionary has elements")),
+    }
+}
+
+/// `element`, to modify it.
+pub fn element_mut<'a>(target: &'a mut Value, idx: &Element) -> Result<&'a mut Value, Signal> {
+    match target {
+        Value::List(list_val) => {
+            let raw_idx = resolve_raw_index(idx, OPERATOR_ACCESS_NAME)?;
+            let Some(items) = &mut list_val.items else {
+                return Err(Signal::null_operation_error(OPERATOR_ACCESS_NAME));
+            };
+            let position = resolve_position(raw_idx, items.len())?;
+            Ok(&mut items[position])
+        }
+        Value::Dict(dict_val) => {
+            let Some(entries) = &mut dict_val.entries else {
+                return Err(Signal::null_operation_error(OPERATOR_ACCESS_NAME));
+            };
+            entries.get_mut(&resolve_key(&dict_val.key_type, idx)?).ok_or_else(|| missing_key_error(idx))
+        }
+        value if value.is_null() => Err(Signal::null_operation_error(OPERATOR_ACCESS_NAME)),
+        _ => Err(Signal::error(errors::INDEX_ERROR, "Only a list or a dictionary has elements")),
+    }
+}
+
 /// The step from the collection `target` to its element `idx`, which must exist: what a
 /// reference to `target[idx]` follows.
 pub fn element_step(target: &Value, idx: &Element) -> Result<ReferenceStep, Signal> {
@@ -119,6 +162,21 @@ pub fn element_step(target: &Value, idx: &Element) -> Result<ReferenceStep, Sign
     }
 }
 
+/// `element = rhs`, the element keeping its type. It is left as it is when the value does not fit.
+fn replace_element(element: &mut Value, rhs: &Element, not_nullable: bool) -> Result<(), Signal> {
+    if matches!(element, Value::Null) {
+        *element = rhs.value.clone();
+        return Ok(());
+    }
+    let mut slot = Element {
+        value: std::mem::replace(element, Value::Null),
+        modifier: ElementModifier { not_nullable, constant: false },
+    };
+    let result = assign(&mut slot, rhs);
+    *element = slot.value;
+    result.map(|_| ())
+}
+
 pub fn index_assign(target: &mut Element, idx: &Element, rhs: &Element) -> Result<(), Signal> {
     if target.modifier.constant {
         return Err(Signal::error(
@@ -134,26 +192,10 @@ pub fn index_assign(target: &mut Element, idx: &Element, rhs: &Element) -> Resul
                 return Err(Signal::null_operation_error(OPERATOR_ASSIGN_NAME));
             };
             let target_idx = resolve_position(raw_idx, items.len())?;
-            let mut slot_elem = Element {
-                value: items[target_idx].clone(),
-                modifier: ElementModifier {
-                    not_nullable: !list_val.r#type.is_nullable,
-                    constant: false,
-                },
-            };
-
             if !list_val.r#type.is_nullable && rhs.value.is_null() {
                 return Err(Signal::null_operation_error(OPERATOR_ASSIGN_NAME));
             }
-
-            if matches!(slot_elem.value, Value::Null) {
-                slot_elem.value = rhs.value.clone();
-            } else {
-                assign(&mut slot_elem, rhs)?;
-            }
-
-            items[target_idx] = slot_elem.value;
-            Ok(())
+            replace_element(&mut items[target_idx], rhs, !list_val.r#type.is_nullable)
         }
         Value::Dict(dict_val) => {
             let Some(entries) = &mut dict_val.entries else {
@@ -166,23 +208,12 @@ pub fn index_assign(target: &mut Element, idx: &Element, rhs: &Element) -> Resul
 
             let key = resolve_key(&dict_val.key_type, idx)?;
 
-            if let Some(existing) = entries.get(&key) {
-                let mut slot_elem = Element {
-                    value: existing.clone(),
-                    modifier: ElementModifier {
-                        not_nullable: !dict_val.value_type.is_nullable,
-                        constant: false,
-                    },
-                };
-
-                if matches!(slot_elem.value, Value::Null) {
-                    let converted_val = convert(rhs, &dict_val.value_type, true)?;
-                    slot_elem.value = converted_val.value;
+            if let Some(existing) = entries.get_mut(&key) {
+                if matches!(existing, Value::Null) {
+                    *existing = convert(rhs, &dict_val.value_type, true)?.value;
                 } else {
-                    assign(&mut slot_elem, rhs)?;
+                    replace_element(existing, rhs, !dict_val.value_type.is_nullable)?;
                 }
-
-                entries.insert(key, slot_elem.value);
             } else {
                 let converted_val = convert(rhs, &dict_val.value_type, true).map_err(|_| {
                     Signal::error(

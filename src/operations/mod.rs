@@ -27,7 +27,9 @@ pub mod right_increment;
 pub mod left_decrement;
 pub mod right_decrement;
 pub mod index;
+pub mod data;
 pub mod functions;
+pub mod geometry;
 pub mod methods;
 pub mod numbers;
 pub mod read_methods;
@@ -36,7 +38,7 @@ pub mod serialize;
 use crate::bytecodes::ApicaBytecode;
 use crate::results::{Element, OperationResult};
 
-pub use assign::assign;
+pub use assign::{assign, assign_owned};
 pub use convert::convert;
 pub use repr::{repr, repr_error, repr_list, repr_type, repr_value};
 pub use add::add;
@@ -63,7 +65,7 @@ pub use left_increment::left_increment;
 pub use right_increment::right_increment;
 pub use left_decrement::left_decrement;
 pub use right_decrement::right_decrement;
-pub use index::{element_step, index, index_assign};
+pub use index::{element, element_mut, element_step, index, index_assign};
 pub use serialize::{deserialize, serialize};
 
 use crate::values::Value;

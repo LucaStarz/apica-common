@@ -9,7 +9,8 @@ use crate::operations::common::equals_value;
 use crate::operations::functions::{parse_float, parse_int, parse_uint};
 use crate::results::{Element, OperationResult, Signal};
 use crate::values::dict_value::{DictKey, DictValue};
-use crate::values::{ListValue, TypeValue, Value};
+use crate::operations::convert;
+use crate::values::{ListValue, SetValue, TypeValue, Value};
 
 /// Argument `index` of the method `name`.
 fn method_arg(args: &[Element], index: usize, method: BuiltinMethodBytecode) -> Result<&Element, Signal> {
@@ -128,6 +129,13 @@ pub fn call_method(receiver: &Element, method: BuiltinMethodBytecode, args: &[El
     use BuiltinMethodBytecode as M;
     let result = match method {
         M::Contains => match &receiver.value {
+            Value::Set(set) => {
+                let items = set.items.as_ref().ok_or_else(|| Signal::null_method_error(method.source_name()))?;
+                // A value the set cannot hold is not in it.
+                let needle = convert(method_arg(args, 0, method)?, &set.r#type, true).ok();
+                let found = needle.and_then(|n| DictKey::from_value(&n.value).ok()).is_some_and(|key| items.contains(&key));
+                Value::Boolean(Some(found))
+            }
             Value::List(_) => {
                 let needle = method_arg(args, 0, method)?;
                 Value::Boolean(Some(receiver_list(receiver, method)?.0.iter().any(|v| values_equal(v, needle))))
@@ -461,9 +469,317 @@ pub fn call_method(receiver: &Element, method: BuiltinMethodBytecode, args: &[El
                     .value,
             }
         }
+        M::GetOr => {
+            let (items, r#type) = receiver_list(receiver, method)?;
+            let default = method_arg(args, 1, method)?;
+            let found = match method_arg(args, 0, method)?.value {
+                Value::Integer(Some(i)) if i < 0 => items.len().checked_sub(i.unsigned_abs() as usize).map(|i| &items[i]),
+                Value::Integer(Some(i)) => items.get(i as usize),
+                Value::UnsignedInteger(Some(u)) => usize::try_from(u).ok().and_then(|u| items.get(u)),
+                Value::Null | Value::Integer(None) | Value::UnsignedInteger(None) => {
+                    return Err(Signal::null_operation_error(method.source_name()));
+                }
+                _ => return Err(Signal::error(errors::INDEX_ERROR, "Index must be an <int> or a <uint>")),
+            };
+            match found {
+                Some(value) => value.clone(),
+                None => element_value(default, r#type, method)?,
+            }
+        }
+        M::Reversed => match &receiver.value {
+            Value::List(_) => {
+                let (items, r#type) = receiver_list(receiver, method)?;
+                list_value(items.iter().rev().cloned().collect(), r#type)
+            }
+            _ => Value::string(receiver_str(receiver, method)?.chars().rev().collect::<String>()),
+        },
+        M::Sorted => {
+            let (items, r#type) = receiver_list(receiver, method)?;
+            let mut copy = list_value(items.clone(), r#type);
+            crate::operations::methods::call_on_place(&mut copy, M::Sort, &[])?;
+            copy
+        }
+        M::Union | M::Intersect | M::Except | M::IsSubsetOf if matches!(receiver.value, Value::Set(_)) => {
+            set_operation(receiver, method, method_arg(args, 0, method)?)?
+        }
+        M::Union | M::Intersect | M::Except => {
+            let (items, r#type) = receiver_list(receiver, method)?;
+            let other = match &method_arg(args, 0, method)?.value {
+                Value::List(other) => other.items.as_ref().ok_or_else(Signal::not_nullable_operation_error)?,
+                Value::Null => return Err(Signal::not_nullable_operation_error()),
+                _ => {
+                    return Err(Signal::error(
+                        errors::TYPE_ERROR,
+                        format!("Method `{}` takes a list", method.source_name()),
+                    ));
+                }
+            };
+            let contains = |list: &[Value], item: &Value| list.iter().any(|v| equals_value(v, item) == Some(true));
+            let mut kept: Vec<Value> = Vec::new();
+            for item in items {
+                let keep = match method {
+                    M::Union => true,
+                    M::Intersect => contains(other, item),
+                    _ => !contains(other, item),
+                };
+                if keep && !contains(&kept, item) {
+                    kept.push(item.clone());
+                }
+            }
+            if method == M::Union {
+                for item in other {
+                    let item = element_value(&Element::init(item.clone()), r#type, method)?;
+                    if !contains(&kept, &item) {
+                        kept.push(item);
+                    }
+                }
+            }
+            list_value(kept, r#type)
+        }
+        M::Capitalize => {
+            let text = receiver_str(receiver, method)?;
+            let mut chars = text.chars();
+            Value::string(match chars.next() {
+                Some(first) => first.to_uppercase().chain(chars).collect::<String>(),
+                None => String::new(),
+            })
+        }
+        M::ToTitleCase => {
+            let text = receiver_str(receiver, method)?;
+            let mut title = String::with_capacity(text.len());
+            let mut starts_word = true;
+            for c in text.chars() {
+                if c.is_alphanumeric() {
+                    if starts_word {
+                        title.extend(c.to_uppercase());
+                    } else {
+                        title.extend(c.to_lowercase());
+                    }
+                    starts_word = false;
+                } else {
+                    title.push(c);
+                    // `l'eau` and `don't` keep a lower letter after the apostrophe.
+                    starts_word = c != '\'' && c != '’';
+                }
+            }
+            Value::string(title)
+        }
+        M::Lines => {
+            let text = receiver_str(receiver, method)?;
+            string_list(text.lines().map(Value::string).collect())
+        }
+        M::Words => {
+            let text = receiver_str(receiver, method)?;
+            string_list(text.split_whitespace().map(Value::string).collect())
+        }
+        M::RemovePrefix | M::RemoveSuffix => {
+            let text = receiver_str(receiver, method)?;
+            let part = text_arg(method_arg(args, 0, method)?, method)?;
+            let rest = if method == M::RemovePrefix { text.strip_prefix(part.as_str()) } else { text.strip_suffix(part.as_str()) };
+            Value::string(rest.unwrap_or(text))
+        }
+        M::ReplaceFirst => {
+            let text = receiver_str(receiver, method)?;
+            let from = text_arg(method_arg(args, 0, method)?, method)?;
+            let to = text_arg(method_arg(args, 1, method)?, method)?;
+            if from.is_empty() {
+                return Err(Signal::error(
+                    errors::ARGUMENT_ERROR,
+                    "Method `replaceFirst` cannot replace an empty text",
+                ));
+            }
+            Value::string(text.replacen(&from, &to, 1))
+        }
+        M::IsAlphanumeric | M::IsUpper | M::IsLower => {
+            let test = |c: char| match method {
+                M::IsAlphanumeric => c.is_alphanumeric(),
+                M::IsUpper => c.is_uppercase(),
+                _ => c.is_lowercase(),
+            };
+            let matches = match &receiver.value {
+                Value::Character(Some(c)) => char::from_u32(*c).is_some_and(test),
+                // `isUpper` and `isLower` look at the letters only: `"A1!"` is upper.
+                Value::String(Some(s)) if method == M::IsAlphanumeric => !s.is_empty() && s.chars().all(test),
+                Value::String(Some(s)) => {
+                    s.chars().any(char::is_alphabetic) && s.chars().filter(|c| c.is_alphabetic()).all(test)
+                }
+                Value::Null | Value::Character(None) | Value::String(None) => {
+                    return Err(Signal::null_method_error(method.source_name()));
+                }
+                _ => return Err(wrong_receiver(receiver, method)),
+            };
+            Value::Boolean(Some(matches))
+        }
+        M::EqualsIgnoreCase => {
+            let text = receiver_str(receiver, method)?;
+            let other = text_arg(method_arg(args, 0, method)?, method)?;
+            Value::Boolean(Some(text.to_lowercase() == other.to_lowercase()))
+        }
+        M::Compare => {
+            let text = receiver_str(receiver, method)?;
+            let other = text_arg(method_arg(args, 0, method)?, method)?;
+            Value::Integer(Some(match compare_texts(text, &other) {
+                std::cmp::Ordering::Less => -1,
+                std::cmp::Ordering::Equal => 0,
+                std::cmp::Ordering::Greater => 1,
+            }))
+        }
+        M::CodePoint => match receiver.value {
+            Value::Character(Some(c)) => Value::UnsignedInteger(Some(u64::from(c))),
+            Value::Null | Value::Character(None) => return Err(Signal::null_method_error(method.source_name())),
+            _ => return Err(wrong_receiver(receiver, method)),
+        },
+        M::Truncate => {
+            let text = receiver_str(receiver, method)?;
+            let length = count_arg(method_arg(args, 0, method)?, method)?;
+            Value::string(text.chars().take(length).collect::<String>())
+        }
+        M::Center => {
+            let text = receiver_str(receiver, method)?;
+            let width = count_arg(method_arg(args, 0, method)?, method)?;
+            let fill = single_char(&text_arg(method_arg(args, 1, method)?, method)?, method)?;
+            let missing = width.saturating_sub(text.chars().count());
+            if text.len().saturating_add(missing.saturating_mul(fill.len_utf8())) > MAX_TEXT_BYTES {
+                return Err(too_long(method));
+            }
+            // The extra character of an odd count goes to the right.
+            let left: String = std::iter::repeat_n(fill, missing / 2).collect();
+            let right: String = std::iter::repeat_n(fill, missing - missing / 2).collect();
+            Value::string(format!("{left}{text}{right}"))
+        }
+        M::Matches | M::FindAll => {
+            let text = receiver_str(receiver, method)?;
+            let pattern = text_arg(method_arg(args, 0, method)?, method)?;
+            let regex = compile_pattern(&pattern, method == M::Matches, method)?;
+            if method == M::Matches {
+                Value::Boolean(Some(regex.is_match(text)))
+            } else {
+                string_list(regex.find_iter(text).map(|m| Value::string(m.as_str())).collect())
+            }
+        }
+        M::Next | M::Previous => {
+            let member = match receiver.value {
+                Value::UnsignedInteger(Some(u)) => u,
+                Value::Null | Value::UnsignedInteger(None) => return Err(Signal::null_method_error(method.source_name())),
+                _ => return Err(wrong_receiver(receiver, method)),
+            };
+            let members = match &method_arg(args, 0, method)?.value {
+                Value::List(list) => list.items.as_deref().unwrap_or_default(),
+                _ => &[],
+            };
+            let Some(index) = members.iter().position(|m| matches!(m, Value::UnsignedInteger(Some(u)) if *u == member)) else {
+                return Err(Signal::error(
+                    errors::ARGUMENT_ERROR,
+                    format!("{member} is not a member of the enumeration in `{}`", method.source_name()),
+                ));
+            };
+            // Goes round: the member after the last one is the first one.
+            let next = if method == M::Next { (index + 1) % members.len() } else { (index + members.len() - 1) % members.len() };
+            members[next].clone()
+        }
         _ => return eval_receiver_method(receiver, method),
     };
     Ok(Element::init(result))
+}
+
+fn list_value(items: Vec<Value>, r#type: &TypeValue) -> Value {
+    Value::List(Box::new(ListValue { items: Some(items), r#type: r#type.clone() }))
+}
+
+/// `value` as an element of type `ty`, for `getOr` and `union`.
+fn element_value(value: &Element, ty: &TypeValue, method: BuiltinMethodBytecode) -> Result<Value, Signal> {
+    if value.value.is_null() && !ty.is_nullable {
+        return Err(Signal::not_nullable_operation_error());
+    }
+    crate::operations::convert(value, ty, true).map(|e| e.value).map_err(|_| {
+        Signal::error(
+            errors::TYPE_ERROR,
+            format!(
+                "Method `{}` expects {}, got {}",
+                method.source_name(),
+                crate::operations::repr_type(ty),
+                crate::operations::repr(value)
+            ),
+        )
+    })
+}
+
+fn single_char(fill: &str, method: BuiltinMethodBytecode) -> Result<char, Signal> {
+    let mut chars = fill.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => Ok(c),
+        _ => Err(Signal::error(
+            errors::ARGUMENT_ERROR,
+            format!("Method `{}` fills with a single character", method.source_name()),
+        )),
+    }
+}
+
+/// Longest pattern `matches` and `findAll` take, and size of the automaton they build.
+const MAX_PATTERN_BYTES: usize = 4096;
+const MAX_REGEX_SIZE: usize = 1 << 20;
+
+/// The regular expression `pattern`; `whole` makes it match the whole text.
+fn compile_pattern(pattern: &str, whole: bool, method: BuiltinMethodBytecode) -> Result<regex::Regex, Signal> {
+    let invalid = |reason: String| {
+        Signal::error(
+            errors::ARGUMENT_ERROR,
+            format!("Invalid pattern in `{}`: {reason}", method.source_name()),
+        )
+    };
+    if pattern.len() > MAX_PATTERN_BYTES {
+        return Err(invalid("longer than 4096 bytes".to_string()));
+    }
+    let source = if whole { format!("^(?:{pattern})$") } else { pattern.to_string() };
+    regex::RegexBuilder::new(&source)
+        .size_limit(MAX_REGEX_SIZE)
+        .dfa_size_limit(MAX_REGEX_SIZE)
+        .build()
+        .map_err(|e| invalid(e.to_string().lines().last().unwrap_or_default().trim().to_string()))
+}
+
+/// The letter without its accent, for `compare`: `é` is `e`, `Ç` is `C`.
+fn without_accent(c: char) -> char {
+    match c {
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
+        'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' | 'Ā' | 'Ă' | 'Ą' => 'A',
+        'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => 'c',
+        'Ç' | 'Ć' | 'Ĉ' | 'Ċ' | 'Č' => 'C',
+        'ď' | 'đ' => 'd',
+        'Ď' | 'Đ' => 'D',
+        'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => 'e',
+        'È' | 'É' | 'Ê' | 'Ë' | 'Ē' | 'Ĕ' | 'Ė' | 'Ę' | 'Ě' => 'E',
+        'ĝ' | 'ğ' | 'ġ' | 'ģ' => 'g',
+        'Ĝ' | 'Ğ' | 'Ġ' | 'Ģ' => 'G',
+        'ì' | 'í' | 'î' | 'ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' => 'i',
+        'Ì' | 'Í' | 'Î' | 'Ï' | 'Ĩ' | 'Ī' | 'Ĭ' | 'Į' | 'İ' => 'I',
+        'ñ' | 'ń' | 'ņ' | 'ň' => 'n',
+        'Ñ' | 'Ń' | 'Ņ' | 'Ň' => 'N',
+        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ŏ' | 'ő' => 'o',
+        'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' | 'Ø' | 'Ō' | 'Ŏ' | 'Ő' => 'O',
+        'ś' | 'ŝ' | 'ş' | 'š' => 's',
+        'Ś' | 'Ŝ' | 'Ş' | 'Š' => 'S',
+        'ù' | 'ú' | 'û' | 'ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => 'u',
+        'Ù' | 'Ú' | 'Û' | 'Ü' | 'Ũ' | 'Ū' | 'Ŭ' | 'Ů' | 'Ű' | 'Ų' => 'U',
+        'ý' | 'ÿ' => 'y',
+        'Ý' | 'Ÿ' => 'Y',
+        'ź' | 'ż' | 'ž' => 'z',
+        'Ź' | 'Ż' | 'Ž' => 'Z',
+        _ => c,
+    }
+}
+
+/// Alphabetical order, as a dictionary sorts words: accents and case only break ties
+/// (`"eau" < "Été" < "étude"`).
+pub fn compare_texts(a: &str, b: &str) -> std::cmp::Ordering {
+    let key = |text: &str| -> String { text.chars().map(without_accent).flat_map(char::to_lowercase).collect() };
+    key(a)
+        .cmp(&key(b))
+        .then_with(|| {
+            let accents = |text: &str| -> String { text.chars().flat_map(char::to_lowercase).collect() };
+            accents(a).cmp(&accents(b))
+        })
+        .then_with(|| b.cmp(a))
 }
 
 /// Longest text `repeat`, `padLeft`, `padRight` and `join` make: 16 MiB.
@@ -499,6 +815,50 @@ fn count_arg(arg: &Element, method: BuiltinMethodBytecode) -> Result<usize, Sign
     }
 }
 
+/// The elements of a `set` or `list` argument of a set method, as elements of `r#type`.
+fn set_argument(arg: &Element, r#type: &TypeValue, method: BuiltinMethodBytecode) -> Result<HashSet<DictKey>, Signal> {
+    let values: Vec<Value> = match &arg.value {
+        Value::Set(other) => other.sorted_values().ok_or_else(Signal::not_nullable_operation_error)?,
+        Value::List(other) => other.items.clone().ok_or_else(Signal::not_nullable_operation_error)?,
+        Value::Null => return Err(Signal::not_nullable_operation_error()),
+        _ => {
+            return Err(Signal::error(
+                errors::TYPE_ERROR,
+                format!("Method `{}` takes a set or a list", method.source_name()),
+            ));
+        }
+    };
+    values.iter().map(|value| set_element(&Element::init(value.clone()), r#type, method.source_name())).collect()
+}
+
+/// `value` as an element of a set of `r#type`.
+pub fn set_element(value: &Element, r#type: &TypeValue, name: &str) -> Result<DictKey, Signal> {
+    let converted = convert(value, r#type, true).map_err(|_| {
+        Signal::error(
+            errors::TYPE_ERROR,
+            format!("Method `{name}` expects elements of type {}", crate::operations::repr_type(r#type)),
+        )
+    })?;
+    DictKey::from_value(&converted.value)
+}
+
+/// `union`, `intersect`, `except` and `isSubsetOf` on a set.
+fn set_operation(receiver: &Element, method: BuiltinMethodBytecode, arg: &Element) -> Result<Value, Signal> {
+    use BuiltinMethodBytecode as M;
+    let Value::Set(set) = &receiver.value else {
+        return Err(wrong_receiver(receiver, method));
+    };
+    let items = set.items.as_ref().ok_or_else(|| Signal::null_method_error(method.source_name()))?;
+    let other = set_argument(arg, &set.r#type, method)?;
+    let items: HashSet<DictKey> = match method {
+        M::Union => items.union(&other).cloned().collect(),
+        M::Intersect => items.intersection(&other).cloned().collect(),
+        M::Except => items.difference(&other).cloned().collect(),
+        _ => return Ok(Value::Boolean(Some(items.is_subset(&other)))),
+    };
+    Ok(Value::Set(Box::new(SetValue::new(Some(items), set.r#type.clone()))))
+}
+
 /// The methods without arguments of the first bytecode versions.
 pub fn eval_receiver_method(receiver: &Element, method: BuiltinMethodBytecode) -> OperationResult {
     use BuiltinMethodBytecode as M;
@@ -523,10 +883,14 @@ pub fn eval_receiver_method(receiver: &Element, method: BuiltinMethodBytecode) -
                     .len();
                 Ok(Element::init(Value::UnsignedInteger(Some(len as u64))))
             }
+            Value::Set(set) => {
+                let len = set.items.as_ref().ok_or_else(|| Signal::null_method_error("length"))?.len();
+                Ok(Element::init(Value::UnsignedInteger(Some(len as u64))))
+            }
             Value::Null | Value::String(None) => Err(Signal::null_method_error("length")),
             _ => Err(Signal::error(
                 errors::METHOD_ERROR,
-                "Method `length` is only available on string, list, or dict",
+                "Method `length` is only available on string, list, dict or set",
             )),
         },
         M::IsEmpty => match &receiver.value {
@@ -547,10 +911,14 @@ pub fn eval_receiver_method(receiver: &Element, method: BuiltinMethodBytecode) -
                     .is_empty();
                 Ok(Element::init(Value::Boolean(Some(empty))))
             }
+            Value::Set(set) => {
+                let empty = set.items.as_ref().ok_or_else(|| Signal::null_method_error("isEmpty"))?.is_empty();
+                Ok(Element::init(Value::Boolean(Some(empty))))
+            }
             Value::Null | Value::String(None) => Err(Signal::null_method_error("isEmpty")),
             _ => Err(Signal::error(
                 errors::METHOD_ERROR,
-                "Method `isEmpty` is only available on string, list, or dict",
+                "Method `isEmpty` is only available on string, list, dict or set",
             )),
         },
         M::BinaryRepresentation => match &receiver.value {
@@ -643,13 +1011,15 @@ pub fn eval_receiver_method(receiver: &Element, method: BuiltinMethodBytecode) -
             )),
         },
         // Methods modifying their receiver run on a place (`BuiltinMethodCallOnPlace`).
-        M::Push | M::Pop | M::Insert | M::RemoveAt | M::Remove | M::Clear | M::Reverse | M::Sort
-        | M::Shuffle | M::Extend | M::Fill | M::Merge => Err(Signal::error(
+        M::Push | M::Pop | M::Insert | M::RemoveAt | M::Remove | M::Clear | M::Reverse | M::Sort | M::Add
+        | M::Shuffle | M::Extend | M::Fill | M::Merge | M::RemoveValue | M::Swap | M::RemoveRange
+        | M::InsertAll | M::Resize => Err(Signal::error(
             errors::METHOD_ERROR,
             format!("Method `{}` modifies its receiver: call it on a variable", method.source_name()),
         )),
         // Run by the virtual machine, which calls the function they take.
-        M::Map | M::Filter | M::Find | M::Any | M::All | M::SortBy | M::Reduce | M::Zip | M::GroupBy => Err(Signal::error(
+        M::Map | M::Filter | M::Find | M::Any | M::All | M::SortBy | M::Reduce | M::Zip | M::GroupBy
+        | M::FindIndex | M::FindLast | M::CountWhere | M::RemoveWhere | M::SortWith => Err(Signal::error(
             errors::ARGUMENT_ERROR,
             format!("Method `{}` takes a function", method.source_name()),
         )),
@@ -659,9 +1029,15 @@ pub fn eval_receiver_method(receiver: &Element, method: BuiltinMethodBytecode) -
         | M::HasKey | M::Serialize | M::Deserialize | M::Join | M::Repeat | M::PadLeft
         | M::PadRight | M::CharAt | M::Chars | M::Count | M::LastIndexOf | M::IsDigit | M::IsAlpha
         | M::IsWhitespace | M::TrimStart | M::TrimEnd | M::Slice | M::First | M::Last | M::Sum
-        | M::Min | M::Max | M::Get | M::Distinct | M::ToInt | M::ToUint | M::ToFloat => {
-            call_method(receiver, method, &[])
-        }
+        | M::Min | M::Max | M::Get | M::Distinct | M::ToInt | M::ToUint | M::ToFloat | M::GetOr | M::Reversed
+        | M::Sorted | M::Union | M::Intersect | M::Except | M::Capitalize | M::ToTitleCase | M::Lines
+        | M::Words | M::RemovePrefix | M::RemoveSuffix | M::ReplaceFirst | M::IsAlphanumeric | M::IsUpper
+        | M::IsLower | M::EqualsIgnoreCase | M::Compare | M::CodePoint | M::Truncate | M::Center
+        | M::Matches | M::FindAll | M::Next | M::Previous | M::IsSubsetOf => call_method(receiver, method, &[]),
+        M::Shuffled => Err(Signal::error(
+            errors::METHOD_ERROR,
+            "Method `shuffled` needs the random generator of the system",
+        )),
     }
 }
 
@@ -735,5 +1111,72 @@ mod tests {
         assert_eq!(crate::operations::repr_value(&entries[&DictKey::String("a".into())]), "[1, 3]");
         assert_eq!(entries.len(), 2);
         assert!(group_by_keys(ints(&[1]), vec![Value::Null], int.clone(), int).is_err());
+    }
+    fn call(receiver: Value, method: BuiltinMethodBytecode, args: &[Value]) -> String {
+        let args: Vec<Element> = args.iter().cloned().map(Element::init).collect();
+        match call_method(&Element::init(receiver), method, &args) {
+            Ok(result) => repr(&result),
+            Err(signal) => format!("error {}", crate::operations::repr_value(&signal.value)),
+        }
+    }
+
+    #[test]
+    fn lists_read_since_0_14() {
+        use BuiltinMethodBytecode as M;
+        let l = || list(ints(&[3, 1, 2]), TypeBytecode::Int).value;
+        let i = |v: i64| Value::Integer(Some(v));
+        assert_eq!(call(l(), M::GetOr, &[i(1), i(0)]), "1");
+        assert_eq!(call(l(), M::GetOr, &[i(-1), i(0)]), "2");
+        assert_eq!(call(l(), M::GetOr, &[i(5), i(0)]), "0");
+        assert_eq!(call(l(), M::GetOr, &[i(-4), i(9)]), "9");
+        assert_eq!(call(l(), M::Reversed, &[]), "[2, 1, 3]");
+        assert_eq!(call(l(), M::Sorted, &[]), "[1, 2, 3]");
+        let other = list(ints(&[2, 5, 5]), TypeBytecode::Int).value;
+        assert_eq!(call(l(), M::Union, std::slice::from_ref(&other)), "[3, 1, 2, 5]");
+        assert_eq!(call(l(), M::Intersect, std::slice::from_ref(&other)), "[2]");
+        assert_eq!(call(l(), M::Except, std::slice::from_ref(&other)), "[3, 1]");
+    }
+
+    #[test]
+    fn texts_since_0_14() {
+        use BuiltinMethodBytecode as M;
+        let s = Value::string;
+        let u = |v: u64| Value::UnsignedInteger(Some(v));
+        assert_eq!(call(s("élan vital"), M::Capitalize, &[]), "Élan vital");
+        assert_eq!(call(s("l'ÉTÉ est LÀ"), M::ToTitleCase, &[]), "L'été Est Là");
+        assert_eq!(call(s("abc"), M::Reversed, &[]), "cba");
+        assert_eq!(call(s("a\r\nb\n"), M::Lines, &[]), "[a, b]");
+        assert_eq!(call(s("  un  deux\ttrois "), M::Words, &[]), "[un, deux, trois]");
+        assert_eq!(call(s("item_12"), M::RemovePrefix, &[s("item_")]), "12");
+        assert_eq!(call(s("item_12"), M::RemoveSuffix, &[s("x")]), "item_12");
+        assert_eq!(call(s("a-b-c"), M::ReplaceFirst, &[s("-"), s("+")]), "a+b-c");
+        assert_eq!(call(s("abc12"), M::IsAlphanumeric, &[]), "true");
+        assert_eq!(call(s("AB-1"), M::IsUpper, &[]), "true");
+        assert_eq!(call(s("12"), M::IsLower, &[]), "false");
+        assert_eq!(call(s("Hello"), M::EqualsIgnoreCase, &[s("hELLO")]), "true");
+        assert_eq!(call(s("été"), M::Compare, &[s("etude")]), "-1");
+        assert_eq!(call(s("Zoé"), M::Compare, &[s("zoe")]), "1");
+        assert_eq!(call(s("b"), M::Compare, &[s("b")]), "0");
+        assert_eq!(call(Value::Character(Some(65)), M::CodePoint, &[]), "65");
+        assert_eq!(call(s("abcdef"), M::Truncate, &[u(3)]), "abc");
+        assert_eq!(call(s("ab"), M::Center, &[u(5), s("*")]), "*ab**");
+        assert_eq!(call(s("2026-12-17"), M::Matches, &[s(r"\d{4}-\d\d-\d\d")]), "true");
+        assert_eq!(call(s("x2026-12-17"), M::Matches, &[s(r"\d{4}-\d\d-\d\d")]), "false");
+        assert_eq!(call(s("a1b22c333"), M::FindAll, &[s(r"\d+")]), "[1, 22, 333]");
+        assert!(call(s("a"), M::Matches, &[s("(")]).starts_with("error"));
+    }
+
+    #[test]
+    fn members_go_round() {
+        use BuiltinMethodBytecode as M;
+        let u = |v: u64| Value::UnsignedInteger(Some(v));
+        let members = Value::List(Box::new(ListValue {
+            items: Some(vec![u(0), u(4), u(9)]),
+            r#type: TypeValue::new(TypeBytecode::UnsignedInt, false),
+        }));
+        assert_eq!(call(u(4), M::Next, std::slice::from_ref(&members)), "9");
+        assert_eq!(call(u(9), M::Next, std::slice::from_ref(&members)), "0");
+        assert_eq!(call(u(0), M::Previous, std::slice::from_ref(&members)), "9");
+        assert!(call(u(5), M::Next, &[members]).starts_with("error"));
     }
 }

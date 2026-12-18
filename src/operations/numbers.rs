@@ -31,8 +31,26 @@ impl Number {
         }
     }
 
+    /// The number as an `int`, which an `uint` becomes.
     #[inline(always)]
-    const fn as_f64(self) -> f64 {
+    pub const fn as_int(self) -> Option<i64> {
+        match self {
+            Self::Int(v) => Some(v),
+            Self::Uint(v) => Some(v as i64),
+            Self::Float(_) => None,
+        }
+    }
+
+    #[inline(always)]
+    pub const fn as_uint(self) -> Option<u64> {
+        match self {
+            Self::Uint(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
+    pub const fn as_f64(self) -> f64 {
         match self {
             Self::Int(v) => v as f64,
             Self::Uint(v) => v as f64,
@@ -71,6 +89,150 @@ impl From<NumberResult> for Value {
             NumberResult::Number(number) => number.into(),
             NumberResult::Truth(truth) => Self::Boolean(Some(truth)),
         }
+    }
+}
+
+/// Kind of number that a typed operator works on.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NumberKind {
+    Int = 0,
+    Uint = 1,
+    Float = 2,
+}
+
+/// An operator on two numbers whose kinds are known when the program is compiled: `AddInt`,
+/// `LessThanFloat`… The fused instructions take one instead of the opcode of an operator. It is
+/// written `0x80 | kind << 4 | index of the operator`, which no opcode is.
+///
+/// - `Int`: both are `int`, or one is an `uint` that becomes an `int`, as in `a + 1`. The two
+///   numbers of a comparison are `int`.
+/// - `Uint`: both are `uint`.
+/// - `Float`: one is a `float`, which the other becomes.
+///
+/// The values are still checked: numbers of other kinds give the result of the usual operator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TypedOperator {
+    pub kind: NumberKind,
+    pub operator: ApicaBytecode,
+}
+
+const TYPED_OPERATORS: [ApicaBytecode; 11] = [
+    ApicaBytecode::Add,
+    ApicaBytecode::Subtract,
+    ApicaBytecode::Multiply,
+    ApicaBytecode::Divide,
+    ApicaBytecode::Modulo,
+    ApicaBytecode::LessThan,
+    ApicaBytecode::LessOrEquals,
+    ApicaBytecode::GreaterThan,
+    ApicaBytecode::GreaterOrEquals,
+    ApicaBytecode::Equals,
+    ApicaBytecode::NotEquals,
+];
+
+impl TypedOperator {
+    /// The typed operator for `left operator right`, `None` when there is none.
+    pub fn find(operator: ApicaBytecode, left: NumberKind, right: NumberKind) -> Option<Self> {
+        use NumberKind as K;
+        let index = TYPED_OPERATORS.iter().position(|known| *known == operator)?;
+        let is_comparison = index >= 5;
+        let kind = match (left, right) {
+            (K::Float, _) | (_, K::Float) => K::Float,
+            (K::Uint, K::Uint) => K::Uint,
+            (K::Int, K::Int) => K::Int,
+            // The sign matters when an `int` is compared with an `uint`.
+            (K::Int, K::Uint) | (K::Uint, K::Int) if is_comparison => return None,
+            (K::Int, K::Uint) | (K::Uint, K::Int) => K::Int,
+        };
+        // `int / int` and `float % float` have rules of their own.
+        let is_known = match operator {
+            ApicaBytecode::Divide => kind == K::Float,
+            ApicaBytecode::Modulo => kind != K::Float,
+            _ => true,
+        };
+        is_known.then_some(Self { kind, operator })
+    }
+
+    pub fn to_u8(self) -> u8 {
+        let index = TYPED_OPERATORS.iter().position(|known| *known == self.operator).unwrap_or_default();
+        0x80 | (self.kind as u8) << 4 | index as u8
+    }
+
+    #[inline(always)]
+    pub const fn is_typed(raw: u8) -> bool {
+        raw & 0x80 != 0
+    }
+
+    /// Opcode of the usual operator that the operator `raw`, typed or not, stands for.
+    #[inline]
+    pub fn opcode(raw: u8) -> Option<ApicaBytecode> {
+        if !Self::is_typed(raw) {
+            return ApicaBytecode::from_u8(raw);
+        }
+        if raw >> 4 & 7 > NumberKind::Float as u8 {
+            return None;
+        }
+        TYPED_OPERATORS.get(usize::from(raw & 0x0F)).copied()
+    }
+
+    /// The arithmetic typed operator `raw` on two `int`. `None` for another operator, or when the
+    /// usual one has to give the result (see `calculate`).
+    #[inline(always)]
+    pub const fn int(raw: u8, left: i64, right: i64) -> Option<i64> {
+        Some(match raw & 0x0F {
+            0 => left.wrapping_add(right),
+            1 => left.wrapping_sub(right),
+            2 => left.wrapping_mul(right),
+            4 if right != 0 => left.wrapping_rem(right),
+            _ => return None,
+        })
+    }
+
+    /// `int`, on two `uint`.
+    #[inline(always)]
+    pub const fn uint(raw: u8, left: u64, right: u64) -> Option<u64> {
+        Some(match raw & 0x0F {
+            0 => left.wrapping_add(right),
+            1 => left.wrapping_sub(right),
+            2 => left.wrapping_mul(right),
+            4 if right != 0 => left % right,
+            _ => return None,
+        })
+    }
+
+    /// `int`, on two `float`.
+    #[inline(always)]
+    pub fn float(raw: u8, left: f64, right: f64) -> Option<f64> {
+        Some(match raw & 0x0F {
+            0 => left + right,
+            1 => left - right,
+            2 => left * right,
+            3 if right != 0.0 => left / right,
+            _ => return None,
+        })
+    }
+
+    /// Whether the typed operator `raw` compares.
+    #[inline(always)]
+    pub const fn is_comparison(raw: u8) -> bool {
+        raw & 0x0F >= 5
+    }
+
+    /// The typed comparison `raw` on two numbers of one kind. `None` for another operator, or with
+    /// a `NaN`.
+    #[inline(always)]
+    pub fn compare<T: PartialOrd>(raw: u8, left: T, right: T) -> Option<bool> {
+        let order = left.partial_cmp(&right)?;
+        Some(match raw & 0x0F {
+            5 => order.is_lt(),
+            6 => order.is_le(),
+            7 => order.is_gt(),
+            8 => order.is_ge(),
+            9 => order.is_eq(),
+            10 => order.is_ne(),
+            _ => return None,
+        })
     }
 }
 
@@ -177,6 +339,53 @@ mod tests {
             }
         }
         assert!(computed > 1000);
+    }
+
+    #[test]
+    fn typed_operators_give_the_same_results() {
+        let numbers = [
+            Number::Int(0), Number::Int(7), Number::Int(-3), Number::Int(i64::MIN), Number::Uint(0), Number::Uint(3),
+            Number::Uint(u64::MAX), Number::Float(0.0), Number::Float(-2.5), Number::Float(f64::NAN),
+        ];
+        let kind = |number| match number {
+            Number::Int(_) => NumberKind::Int,
+            Number::Uint(_) => NumberKind::Uint,
+            Number::Float(_) => NumberKind::Float,
+        };
+        let mut computed = 0;
+        for operator in TYPED_OPERATORS {
+            for left in numbers {
+                for right in numbers {
+                    let Some(typed) = TypedOperator::find(operator, kind(left), kind(right)) else {
+                        continue;
+                    };
+                    let raw = typed.to_u8();
+                    assert!(TypedOperator::is_typed(raw) && TypedOperator::opcode(raw) == Some(operator));
+                    let result = if TypedOperator::is_comparison(raw) {
+                        match typed.kind {
+                            NumberKind::Int => TypedOperator::compare(raw, left.as_int(), right.as_int()),
+                            NumberKind::Uint => TypedOperator::compare(raw, left.as_uint(), right.as_uint()),
+                            NumberKind::Float => TypedOperator::compare(raw, left.as_f64(), right.as_f64()),
+                        }
+                        .map(NumberResult::Truth)
+                    } else {
+                        match typed.kind {
+                            NumberKind::Int => left.as_int().zip(right.as_int()).and_then(|(l, r)| TypedOperator::int(raw, l, r)).map(Number::Int),
+                            NumberKind::Uint => left.as_uint().zip(right.as_uint()).and_then(|(l, r)| TypedOperator::uint(raw, l, r)).map(Number::Uint),
+                            NumberKind::Float => TypedOperator::float(raw, left.as_f64(), right.as_f64()).map(Number::Float),
+                        }
+                        .map(NumberResult::Number)
+                    };
+                    // As texts: `NaN` is not equal to itself.
+                    let (result, expected) = (format!("{result:?}"), format!("{:?}", calculate(operator, left, right)));
+                    assert_eq!(result, expected, "{left:?} {typed:?} {right:?}");
+                    computed += 1;
+                }
+            }
+        }
+        assert!(computed > 500);
+        assert_eq!(TypedOperator::opcode(0x8B), None);
+        assert_eq!(TypedOperator::opcode(0xF0), None);
     }
 
     #[test]
