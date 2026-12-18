@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use crate::operations::read_methods::dict_key_order;
+use crate::operations::builtins::read_methods::dict_key_order;
 use crate::values::dict_value::DictKey;
 use crate::values::{TypeValue, Value};
 
@@ -36,8 +36,8 @@ impl SetValue {
 mod tests {
     use super::*;
     use crate::bytecodes::{BuiltinMethodBytecode as M, TypeBytecode};
-    use crate::operations::methods::call_on_place;
-    use crate::operations::read_methods::{call_method, eval_receiver_method};
+    use crate::operations::builtins::methods::call_on_place;
+    use crate::operations::builtins::read_methods::{call_method, eval_receiver_method};
     use crate::operations::serialize::{deserialize, serialize};
     use crate::operations::{convert, repr_value};
     use crate::results::Element;

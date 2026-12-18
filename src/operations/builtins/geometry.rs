@@ -3,8 +3,8 @@
 
 use crate::bytecodes::BuiltinFunctionBytecode;
 use crate::constants::errors;
-use crate::constants::shapes::{POINT_STRUCT_NAME, RAY_HIT_STRUCT_NAME, RECT_STRUCT_NAME};
-use crate::operations::functions::{arg, extract_f64, extract_u64, float_args};
+use crate::constants::geometry::shapes::{POINT_STRUCT_NAME, RAY_HIT_STRUCT_NAME, RECT_STRUCT_NAME};
+use crate::operations::builtins::functions::{arg, extract_f64, extract_u64, float_args};
 use crate::results::{Element, OperationResult, Signal};
 use crate::values::{StructValue, Text, Value};
 

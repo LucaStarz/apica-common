@@ -4,8 +4,8 @@ pub mod builtin_method;
 pub mod entrypoint;
 pub mod specification;
 pub mod r#type;
-pub mod format;
 pub mod debug;
+pub mod format;
 
 pub use apica::{APICA_BYTECODE_COUNT, ApicaBytecode, OperandKind, PlaceStep, RESERVED_APICA_BYTECODES, SwitchKey};
 pub use builtin_function::{BUILTIN_FUNCTION_BYTECODE_COUNT, BuiltinFunctionBytecode};

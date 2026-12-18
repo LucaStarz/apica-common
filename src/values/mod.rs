@@ -1,11 +1,11 @@
+pub mod dict_value;
 pub mod error_value;
+pub mod function_value;
 pub mod list_value;
 pub mod reference_value;
-pub mod type_value;
-pub mod dict_value;
-pub mod function_value;
-pub mod struct_value;
 pub mod set_value;
+pub mod struct_value;
+pub mod type_value;
 
 pub use error_value::ErrorValue;
 pub use list_value::ListValue;

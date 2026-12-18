@@ -26,16 +26,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Builtin method bytecodes `0x45` to `0x6A`, for lists, texts, enumerations and sets.
 - `constants::enums`: `APICA::Color`, `ScalingMode`, `CursorShape`, `InputDevice`,
   `MessageBoxKind`, `SoundGroup`, `Wave`, `AudioEffect`, `Direction`, `Weekday` and `Month`.
-- `constants::shapes`: the structures `APICA::Size`, `Point`, `Rect` and `RayHit`.
+- `constants::geometry::shapes`: the structures `APICA::Size`, `Point`, `Rect` and `RayHit`.
 - `ApicaBlendMode::Multiply`, `HandleType::Emitter` and `HandleType::Grid`, and the attributes
   `spritesheet`, `frame`, `spin_min` and `spin_max` of `APICA::ParticleConfig`.
-- `operations::data` and `operations::geometry`: the builtin functions on formats and shapes.
+- `operations::builtins::data` and `operations::builtins::geometry`: the builtin functions on
+  formats and shapes.
 - `operations::assign::assign_owned` and `operations::index::{element, element_mut}`.
 
 ### Changed
 
 - `BYTECODE_VERSION` is 6.
 - The crate depends on `regex` and `miniz_oxide`.
+- **Breaking**: the modules of `constants` are grouped: `input` (`keys`, `mouse_buttons`,
+  `gamepad`), `graphics` (`text_align`, `blend_mode`, `easing`, `particles`, `shader_params`),
+  `geometry` (`shapes`, `move_result`) and `system` (`files`, `file_mode`, `hour_format`,
+  `app_info`). `constants::enums` and `constants::errors` do not move.
+- **Breaking**: `operations::functions`, `methods` and `read_methods` are in
+  `operations::builtins`. The operators are only reached by their function (`operations::add`),
+  no longer by a module of the same name.
 - Replacing an element of a list or a dict no longer copies the old one.
 
 ## [0.13.0]

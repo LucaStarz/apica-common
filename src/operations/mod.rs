@@ -1,70 +1,31 @@
-mod common;
+mod arithmetic;
 pub mod assign;
+mod bitwise;
+pub mod builtins;
+mod common;
+mod comparison;
 pub mod convert;
-pub mod repr;
-pub mod add;
-pub mod subtract;
-pub mod multiply;
-pub mod divide;
-pub mod modulo;
-pub mod bitwise_and;
-pub mod bitwise_or;
-pub mod bitwise_xor;
-pub mod bitwise_not;
-pub mod left_shift;
-pub mod right_shift;
-pub mod equals;
-pub mod not_equals;
-pub mod less_than;
-pub mod less_or_equals;
-pub mod greater_than;
-pub mod greater_or_equals;
-pub mod logical_not;
-pub mod logical_and;
-pub mod logical_or;
-pub mod left_increment;
-pub mod right_increment;
-pub mod left_decrement;
-pub mod right_decrement;
 pub mod index;
-pub mod data;
-pub mod functions;
-pub mod geometry;
-pub mod methods;
+mod logical;
 pub mod numbers;
-pub mod read_methods;
+pub mod repr;
 pub mod serialize;
 
 use crate::bytecodes::ApicaBytecode;
 use crate::results::{Element, OperationResult};
 
+pub use arithmetic::{
+    add, divide, left_decrement, left_increment, modulo, multiply, right_decrement, right_increment,
+    subtract,
+};
+pub use bitwise::{bitwise_and, bitwise_not, bitwise_or, bitwise_xor, left_shift, right_shift};
+pub use comparison::{
+    equals, greater_or_equals, greater_than, less_or_equals, less_than, not_equals,
+};
+pub use logical::{logical_and, logical_not, logical_or};
 pub use assign::{assign, assign_owned};
 pub use convert::convert;
 pub use repr::{repr, repr_error, repr_list, repr_type, repr_value};
-pub use add::add;
-pub use subtract::subtract;
-pub use multiply::multiply;
-pub use divide::divide;
-pub use modulo::modulo;
-pub use bitwise_and::bitwise_and;
-pub use bitwise_or::bitwise_or;
-pub use bitwise_xor::bitwise_xor;
-pub use bitwise_not::bitwise_not;
-pub use left_shift::left_shift;
-pub use right_shift::right_shift;
-pub use equals::equals;
-pub use not_equals::not_equals;
-pub use less_than::less_than;
-pub use less_or_equals::less_or_equals;
-pub use greater_than::greater_than;
-pub use greater_or_equals::greater_or_equals;
-pub use logical_not::logical_not;
-pub use logical_and::logical_and;
-pub use logical_or::logical_or;
-pub use left_increment::left_increment;
-pub use right_increment::right_increment;
-pub use left_decrement::left_decrement;
-pub use right_decrement::right_decrement;
 pub use index::{element, element_mut, element_step, index, index_assign};
 pub use serialize::{deserialize, serialize};
 
@@ -75,7 +36,6 @@ pub fn negate(operand: &Element) -> OperationResult {
     let zero = Element::init(Value::Integer(Some(0)));
     subtract(&zero, operand)
 }
-
 
 /// Runs the binary operator named by its opcode (`Add`, `LessThan`, `IndexAccess`…); `None`
 /// when `operator` is not one of those that `ApicaBytecode::Operation` runs.
